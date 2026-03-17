@@ -1,7 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.controlReviewKyc = void 0;
-const reviewKyc_1 = require("../kyc/reviewKyc");
+const reviewKyc_1 = require("../modules/kyc/reviewKyc");
 const controlReviewKyc = async (req, res) => {
     try {
         const adminId = req.user?.id;

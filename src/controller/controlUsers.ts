@@ -3,18 +3,38 @@ import  { Request, Response } from "express";
 import { User } from "../types/types";
 import { registerUser, submitStep1, submitStep2, submitStep3, } from "../modules/registration/users";
 import { googleAuth } from "../modules/googleAuth/auth";
-import { success } from "zod";
 
 
 export const getAllUsers = async (req: Request, res: Response) => {
-    try{
-        const results = await pool.query <User>(
-            `SELECT id, username, email, phone, role, registration_status, is_verified, created_at, updated_at FROM users`
+    try {
+        const page = parseInt(req.query.page as string) || 1;
+        const limit = parseInt(req.query.limit as string) || 10;
+        const offset = (page - 1) * limit;
+
+        const countResult = await pool.query(`SELECT COUNT(*) FROM users`);
+        const total = parseInt(countResult.rows[0].count);
+
+        const results = await pool.query<User>(
+            `SELECT id, username, email, phone, role, registration_status, is_verified, created_at, updated_at 
+             FROM users 
+             ORDER BY created_at DESC 
+             LIMIT $1 OFFSET $2`,
+            [limit, offset]
         );
+        
         const users: User[] = results.rows;
-        res.status(200).json({ success: true, data: users });
-    }
-    catch(err){
+        
+        res.status(200).json({ 
+            success: true, 
+            data: users,
+            pagination: {
+                total,
+                page,
+                limit,
+                totalPages: Math.ceil(total / limit)
+            }
+        });
+    } catch (err) {
         console.log(err);
         res.status(500).json({ success: false, message: "Internal server error" });
     }

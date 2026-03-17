@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { createLeague, updateLeague, getLeagueById, deleteLeague } from "../modules/leagues/leagues";
 import { pool } from "../database/connectDb";
+import { joinLeague } from "../modules/leagues/joinLeague";
 
 export const createLeagueController = async (req: Request, res: Response) => {
     try {
@@ -94,4 +95,38 @@ export const deleteLeagueController = async (req: Request, res: Response) => {
     }
 
     res.status(200).json(league);
+}
+
+export const joinLeagueController = async (req: Request, res: Response) => {
+    try {
+        const user_id = req.user?.id;
+        const { league_id } = req.body;
+
+        if(!league_id){
+            return res.status(400).json({
+                success: false,
+                message: "League id is required"
+            });
+        }
+
+        if(user_id) {
+            const league = await joinLeague(user_id, league_id);
+
+            if (!league.success) {
+                return res.status(400).json(league);
+            }
+
+            res.status(201).json(league);
+        }else{
+            return res.status(401).json({
+                success: false,
+                message: "Unauthorized"
+            });
+        }
+    } catch (error: any) {
+        res.status(500).json({
+            success: false,
+            message: error?.message
+        });
+    }
 }

@@ -1,6 +1,6 @@
-import { pool } from "../database/connectDb";
+import { pool } from "../../database/connectDb";
 import { z } from "zod";
-import { formatZodError } from "../utils/formatZodError";
+import { formatZodError } from "../../utils/formatZodError";
 
 
 export const reviewKyc = async (
@@ -9,7 +9,7 @@ export const reviewKyc = async (
 ) => {
   // Use strict UUID validation
   const parsed = z.object({
-    user_id: z.string().uuid("Invalid User ID format"),
+    user_id: z.string().uuid(),
     decision: z.enum(["APPROVED", "REJECTED"]),
     rejection_reason: z.string().optional()
   }).safeParse(input);

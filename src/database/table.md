@@ -235,6 +235,22 @@ CREATE TABLE system_settings (
 );
 
 ```
+campus and county
+
+```sql
+CREATE TABLE counties (
+    county_code INT PRIMARY KEY,
+    county_name VARCHAR(100) NOT NULL,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+CREATE TABLE campuses (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name VARCHAR(100) NOT NULL,
+    county_code INT REFERENCES counties(county_code),
+    created_at TIMESTAMP DEFAULT NOW()
+);
+```
 
 **Purpose:** Registration window control.
 
@@ -344,6 +360,10 @@ CREATE TABLE league_results (
 
     created_at TIMESTAMP DEFAULT NOW()
 );
+ ```
+ ```sql
+    ALTER TABLE league_fixtures
+    ADD CONSTRAINT no_self_match CHECK (player1_id <> player2_id);
  ```
 ## 12. INDEXES (Performance Optimization)
 

@@ -11,10 +11,10 @@ import {
 import { triggerStkPush, mpesaCallback } from "../controller/controlMpesa";
 import { LoginUser } from "../controller/controlLogin";
 import { controlReviewKyc } from "../controller/controlReviewKyc";
-import { getAllCounties } from "../controller/controlCounties";
-import { getCampuses } from "../controller/controlCampuses";
+import { getCounties,getCountyByCode  } from "../controller/controlCounties";
+import { getCampuses, getCampusById, addCampus, updateCampus, deleteCampus } from "../controller/controlCampuses";
 import { controlCreateTournament, controlGetAllTournaments, controlGetTournamentById, controlUpdateTournament, controlDeleteTournament } from "../controller/controlTournament";
-import { createLeagueController, getAllLeagues, updateLeagueController, getLeagueByIdController, deleteLeagueController } from "../controller/controlLeagues";
+import { createLeagueController, getAllLeagues, updateLeagueController, getLeagueByIdController, deleteLeagueController, joinLeagueController } from "../controller/controlLeagues";
 
 export const router = express.Router();
 
@@ -41,8 +41,14 @@ router.post('/users/step3', verifyRoles('USER'), controlStepThree);
 
 
 //campuses and counties
-router.get("/counties", verifyRoles("SUPER_ADMIN", "ADMIN", "USER"), getAllCounties);
+router.get("/counties", verifyRoles("SUPER_ADMIN", "ADMIN", "USER"), getCounties);
+router.get("/counties/:code", verifyRoles("SUPER_ADMIN", "ADMIN", "USER"), getCountyByCode);
+
 router.get("/campuses", verifyRoles("SUPER_ADMIN", "ADMIN", "USER"), getCampuses);
+router.get("/campuses/:id", verifyRoles("SUPER_ADMIN", "ADMIN", "USER"), getCampusById);
+router.post("/campuses", verifyRoles("SUPER_ADMIN", "ADMIN"), addCampus);
+router.put("/campuses/:id", verifyRoles("SUPER_ADMIN", "ADMIN"), updateCampus);
+router.delete("/campuses/:id", verifyRoles("SUPER_ADMIN", "ADMIN"), deleteCampus);
 
 
 //review kyc
@@ -60,8 +66,9 @@ router.delete('/tournaments/:id', verifyRoles('SUPER_ADMIN', 'ADMIN'), controlDe
 
 //leagues
 router.post('/leagues', verifyRoles('SUPER_ADMIN', 'ADMIN'), createLeagueController);
-router.get('/leagues', verifyRoles('SUPER_ADMIN', 'ADMIN'), getAllLeagues);
-router.get('/leagues/:id', verifyRoles('SUPER_ADMIN', 'ADMIN'), getLeagueByIdController);
+router.get('/leagues', verifyRoles('SUPER_ADMIN', 'ADMIN', 'USER'), getAllLeagues);
+router.get('/leagues/:id', verifyRoles('SUPER_ADMIN', 'ADMIN', 'USER'), getLeagueByIdController);
 router.put('/leagues/:id', verifyRoles('SUPER_ADMIN', 'ADMIN'), updateLeagueController);
 router.delete('/leagues/:id', verifyRoles('SUPER_ADMIN', 'ADMIN'), deleteLeagueController);
 
+router.post('/leagues/join', verifyRoles('USER'), joinLeagueController);

@@ -6,6 +6,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.submitStep3 = exports.submitStep2 = exports.submitStep1 = exports.registerUser = void 0;
 const connectDb_1 = require("../../database/connectDb");
 const schemaCheck_1 = require("../../schema/schemaCheck");
+const formatZodError_1 = require("../../utils/formatZodError");
 const bcrypt_1 = __importDefault(require("bcrypt"));
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const registerUser = async (input, isAdminRequest = false) => {
@@ -15,17 +16,17 @@ const registerUser = async (input, isAdminRequest = false) => {
         phone: true,
         password: true,
         role: true, // optional, only used for admin requests
-        secret_code: true // for admin verification
+        secret_code: true // for admin registration
     }).safeParse(input);
     if (!parsed.success) {
-        return { success: false, message: parsed.error.issues[0].message };
+        return { success: false, message: (0, formatZodError_1.formatZodError)(parsed.error) };
     }
     let { username, email, phone, password, role, secret_code } = parsed.data;
     try {
         // Check if user exists
-        const existingUser = await connectDb_1.pool.query(`SELECT id FROM users WHERE email = $1 OR username = $2`, [email, username]);
+        const existingUser = await connectDb_1.pool.query(`SELECT id FROM users WHERE email = $1 OR username = $2 OR phone = $3`, [email, username, phone]);
         if (existingUser.rows.length > 0) {
-            return { success: false, message: "Email or username already exists" };
+            return { success: false, message: "Email or username or phone already exists" };
         }
         // Hash password
         const hashedPassword = await bcrypt_1.default.hash(password, 10);
@@ -92,7 +93,7 @@ const submitStep1 = async (input) => {
         konami_username: true
     }).safeParse(input);
     if (!parsed.success) {
-        return { success: false, message: parsed.error.issues[0].message };
+        return { success: false, message: (0, formatZodError_1.formatZodError)(parsed.error) };
     }
     const { user_id, team_name, konami_id, full_name, pes_game_name, konami_username } = parsed.data;
     try {
@@ -134,7 +135,7 @@ const submitStep2 = async (input) => {
         status: true,
     }).safeParse(input);
     if (!parsed.success) {
-        return { success: false, message: parsed.error.issues[0].message };
+        return { success: false, message: (0, formatZodError_1.formatZodError)(parsed.error) };
     }
     const { user_id, id_back_url, id_front_url, nationality, date_of_birth, status, selfie_url } = parsed.data;
     try {
@@ -174,7 +175,7 @@ const submitStep3 = async (input) => {
     if (!parsed.success) {
         return {
             success: false,
-            message: parsed.error.issues[0].message
+            message: (0, formatZodError_1.formatZodError)(parsed.error)
         };
     }
     const { user_id, county_code, campus_id, registration_number, year_of_study, department, invitation_code, id_number } = parsed.data;

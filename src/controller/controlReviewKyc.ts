@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { reviewKyc } from "../kyc/reviewKyc";
+import { reviewKyc } from "../modules/kyc/reviewKyc";
 
 
 export const controlReviewKyc = async (req: Request, res: Response) => {

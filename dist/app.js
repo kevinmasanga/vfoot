@@ -36,4 +36,3 @@ exports.app.all(/.*/, (req, res) => {
         res.type("txt").send("404 Not Found");
     }
 });
-//in local auth we used is_verified false and registration status to be not_started, but in google auth we used is_vrified to be true, and registration_status- active, why

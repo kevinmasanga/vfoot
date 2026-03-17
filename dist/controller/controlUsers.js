@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.controlStepThree = exports.controlStepTwo = exports.controlStepOne = exports.googleAuthController = exports.registerAdminController = exports.registerController = exports.getAllUsers = void 0;
+exports.deleteUser = exports.getUserById = exports.controlStepThree = exports.controlStepTwo = exports.controlStepOne = exports.googleAuthController = exports.registerAdminController = exports.registerController = exports.getAllUsers = void 0;
 const connectDb_1 = require("../database/connectDb");
 const users_1 = require("../modules/registration/users");
 const auth_1 = require("../modules/googleAuth/auth");
@@ -143,3 +143,94 @@ const controlStepThree = async (req, res) => {
     }
 };
 exports.controlStepThree = controlStepThree;
+const getUserById = async (req, res) => {
+    const user = req.user;
+    const { id } = req.params;
+    try {
+        if (user && user.role === "USER") {
+            if (user.id !== id) {
+                return res.status(403).json({
+                    success: false,
+                    message: "Unauthorize"
+                });
+            }
+        }
+        const result = await connectDb_1.pool.query(`SELECT 
+            id, username, email, phone, 
+            role, registration_status, is_verified, 
+            created_at, updated_at FROM users  
+             WHERE id = $1
+      `, [id]);
+        if (result.rows.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found"
+            });
+        }
+        res.status(200).json({
+            success: true,
+            data: result.rows[0]
+        });
+    }
+    catch (error) {
+        res.status(500).json({
+            success: false,
+            error: error?.message
+        });
+    }
+};
+exports.getUserById = getUserById;
+const deleteUser = async (req, res) => {
+    const loggedInUser = req.user; // the one making the request
+    const { id } = req.params; // the target user to delete
+    try {
+        // First, fetch the target user
+        const targetResult = await connectDb_1.pool.query(`SELECT id, role FROM users WHERE id = $1`, [id]);
+        if (targetResult.rows.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Target user not found",
+            });
+        }
+        const targetUser = targetResult.rows[0];
+        // Role-based deletion logic
+        if (loggedInUser && loggedInUser.role === "USER") {
+            // Normal users can only delete themselves
+            if (loggedInUser && loggedInUser.id !== id) {
+                return res.status(403).json({
+                    success: false,
+                    message: "Unauthorized: you can only delete your own account",
+                });
+            }
+        }
+        else if (loggedInUser && loggedInUser.role === "ADMIN") {
+            // Admins can delete themselves or normal users
+            if (loggedInUser.id !== id && targetUser.role !== "USER") {
+                return res.status(403).json({
+                    success: false,
+                    message: "Unauthorized: admins cannot delete other admins or super admins",
+                });
+            }
+        }
+        // Perform deletion
+        const deleteResult = await connectDb_1.pool.query(`DELETE FROM users WHERE id = $1 RETURNING *`, [id]);
+        if (deleteResult.rows.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "User not found",
+            });
+        }
+        res.status(200).json({
+            success: true,
+            message: "User deleted successfully",
+            data: deleteResult.rows[0],
+        });
+    }
+    catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error?.message,
+        });
+    }
+};
+exports.deleteUser = deleteUser;
