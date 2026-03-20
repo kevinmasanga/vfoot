@@ -19,6 +19,7 @@ exports.app.use((0, cors_1.default)(controlCorsOption_1.controlCorsOption));
 //built-in middleware
 exports.app.use(express_1.default.json());
 exports.app.use(express_1.default.static(path_1.default.join(__dirname, "public")));
+exports.app.use(express_1.default.static(path_1.default.join(__dirname, "uploads")));
 exports.app.use((0, cookie_parser_1.default)());
 exports.app.use("/api/v1/", routes_1.router);
 //for error log

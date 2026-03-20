@@ -1,8 +1,9 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.deleteLeagueController = exports.getLeagueByIdController = exports.updateLeagueController = exports.getAllLeagues = exports.createLeagueController = void 0;
+exports.joinLeagueController = exports.deleteLeagueController = exports.getLeagueByIdController = exports.updateLeagueController = exports.getAllLeagues = exports.createLeagueController = void 0;
 const leagues_1 = require("../modules/leagues/leagues");
 const connectDb_1 = require("../database/connectDb");
+const joinLeague_1 = require("../modules/leagues/joinLeague");
 const createLeagueController = async (req, res) => {
     try {
         const { title, campus_id, category, season, year, status, start_date, end_date, max_players } = req.body;
@@ -89,3 +90,35 @@ const deleteLeagueController = async (req, res) => {
     res.status(200).json(league);
 };
 exports.deleteLeagueController = deleteLeagueController;
+const joinLeagueController = async (req, res) => {
+    try {
+        const user_id = req.user?.id;
+        const { league_id } = req.body;
+        if (!league_id) {
+            return res.status(400).json({
+                success: false,
+                message: "League id is required"
+            });
+        }
+        if (user_id) {
+            const league = await (0, joinLeague_1.joinLeague)(user_id, league_id);
+            if (!league.success) {
+                return res.status(400).json(league);
+            }
+            res.status(201).json(league);
+        }
+        else {
+            return res.status(401).json({
+                success: false,
+                message: "Unauthorized"
+            });
+        }
+    }
+    catch (error) {
+        res.status(500).json({
+            success: false,
+            message: error?.message
+        });
+    }
+};
+exports.joinLeagueController = joinLeagueController;

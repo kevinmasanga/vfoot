@@ -15,6 +15,7 @@ const controlCounties_1 = require("../controller/controlCounties");
 const controlCampuses_1 = require("../controller/controlCampuses");
 const controlTournament_1 = require("../controller/controlTournament");
 const controlLeagues_1 = require("../controller/controlLeagues");
+const upload_1 = __importDefault(require("../middleware/upload"));
 exports.router = express_1.default.Router();
 //unprotected routes
 exports.router.post('/auth/login/user', controlLogin_1.LoginUser);
@@ -29,11 +30,20 @@ exports.router.get('/users/:id', (0, verifyRoles_1.verifyRoles)('ADMIN', 'SUPER_
 exports.router.delete('/users/:id', (0, verifyRoles_1.verifyRoles)('SUPER_ADMIN', 'ADMIN', 'USER'), controlUsers_1.deleteUser);
 //registration steps
 exports.router.post('/users/step1', (0, verifyRoles_1.verifyRoles)('USER'), controlUsers_1.controlStepOne);
-exports.router.post('/users/step2', (0, verifyRoles_1.verifyRoles)('USER'), controlUsers_1.controlStepTwo);
+exports.router.post("/users/step2", upload_1.default.fields([
+    { name: 'id_front', maxCount: 1 },
+    { name: 'id_back', maxCount: 1 },
+    { name: 'selfie', maxCount: 1 }
+]), (0, verifyRoles_1.verifyRoles)('USER'), controlUsers_1.controlStepTwo);
 exports.router.post('/users/step3', (0, verifyRoles_1.verifyRoles)('USER'), controlUsers_1.controlStepThree);
 //campuses and counties
-exports.router.get("/counties", (0, verifyRoles_1.verifyRoles)("SUPER_ADMIN", "ADMIN", "USER"), controlCounties_1.getAllCounties);
+exports.router.get("/counties", (0, verifyRoles_1.verifyRoles)("SUPER_ADMIN", "ADMIN", "USER"), controlCounties_1.getCounties);
+exports.router.get("/counties/:code", (0, verifyRoles_1.verifyRoles)("SUPER_ADMIN", "ADMIN", "USER"), controlCounties_1.getCountyByCode);
 exports.router.get("/campuses", (0, verifyRoles_1.verifyRoles)("SUPER_ADMIN", "ADMIN", "USER"), controlCampuses_1.getCampuses);
+exports.router.get("/campuses/:id", (0, verifyRoles_1.verifyRoles)("SUPER_ADMIN", "ADMIN", "USER"), controlCampuses_1.getCampusById);
+exports.router.post("/campuses", (0, verifyRoles_1.verifyRoles)("SUPER_ADMIN", "ADMIN"), controlCampuses_1.addCampus);
+exports.router.put("/campuses/:id", (0, verifyRoles_1.verifyRoles)("SUPER_ADMIN", "ADMIN"), controlCampuses_1.updateCampus);
+exports.router.delete("/campuses/:id", (0, verifyRoles_1.verifyRoles)("SUPER_ADMIN", "ADMIN"), controlCampuses_1.deleteCampus);
 //review kyc
 exports.router.post('/kyc/review', (0, verifyRoles_1.verifyRoles)("ADMIN", "SUPER_ADMIN"), controlReviewKyc_1.controlReviewKyc);
 //mpesa
@@ -46,7 +56,8 @@ exports.router.put('/tournaments/:id', (0, verifyRoles_1.verifyRoles)('SUPER_ADM
 exports.router.delete('/tournaments/:id', (0, verifyRoles_1.verifyRoles)('SUPER_ADMIN', 'ADMIN'), controlTournament_1.controlDeleteTournament);
 //leagues
 exports.router.post('/leagues', (0, verifyRoles_1.verifyRoles)('SUPER_ADMIN', 'ADMIN'), controlLeagues_1.createLeagueController);
-exports.router.get('/leagues', (0, verifyRoles_1.verifyRoles)('SUPER_ADMIN', 'ADMIN'), controlLeagues_1.getAllLeagues);
-exports.router.get('/leagues/:id', (0, verifyRoles_1.verifyRoles)('SUPER_ADMIN', 'ADMIN'), controlLeagues_1.getLeagueByIdController);
+exports.router.get('/leagues', (0, verifyRoles_1.verifyRoles)('SUPER_ADMIN', 'ADMIN', 'USER'), controlLeagues_1.getAllLeagues);
+exports.router.get('/leagues/:id', (0, verifyRoles_1.verifyRoles)('SUPER_ADMIN', 'ADMIN', 'USER'), controlLeagues_1.getLeagueByIdController);
 exports.router.put('/leagues/:id', (0, verifyRoles_1.verifyRoles)('SUPER_ADMIN', 'ADMIN'), controlLeagues_1.updateLeagueController);
 exports.router.delete('/leagues/:id', (0, verifyRoles_1.verifyRoles)('SUPER_ADMIN', 'ADMIN'), controlLeagues_1.deleteLeagueController);
+exports.router.post('/leagues/join', (0, verifyRoles_1.verifyRoles)('USER'), controlLeagues_1.joinLeagueController);
