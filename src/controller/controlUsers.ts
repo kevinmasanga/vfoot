@@ -3,7 +3,9 @@ import  { Request, Response } from "express";
 import { User } from "../types/types";
 import { registerUser, submitStep1, submitStep2, submitStep3, } from "../modules/registration/users";
 import { googleAuth } from "../modules/googleAuth/auth";
-
+import fs from 'fs';
+import { cloudinaryConfig } from '../config/cloudinary';
+// import { uploadImage } from './upload.controller';
 
 export const getAllUsers = async (req: Request, res: Response) => {
     try {
@@ -117,6 +119,7 @@ export const controlStepOne = async (req: Request, res: Response) => {
   });
 };
 
+
 export const controlStepTwo = async (req: Request, res: Response) => {
   try {
     const user_id = req.user?.id;
@@ -128,7 +131,84 @@ export const controlStepTwo = async (req: Request, res: Response) => {
       });
     }
 
-    const payload = { ...req.body, user_id };
+    const files = req.files as { [fieldname: string]: Express.Multer.File[] };
+
+    // check files
+    if (
+      !files ||
+      !files['id_front'] ||
+      !files['id_back'] ||
+      !files['selfie']
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "All KYC images are required"
+      });
+    }
+
+    // Delete existing old files if user is re-uploading
+    try {
+      const existingKyc = await pool.query(
+        `SELECT id_front_url, id_back_url, selfie_url FROM kyc_submissions WHERE user_id = $1`,
+        [user_id]
+      );
+
+      if (existingKyc.rows.length > 0) {
+        const { id_front_url, id_back_url, selfie_url } = existingKyc.rows[0];
+
+        const deleteFromCloudinary = async (url: string) => {
+          if (!url) return;
+          try {
+            // Extracts standard Cloudinary URL to get the public_id
+            // Split by '/upload/' and then get the path after the version number and strip extension
+            const urlParts = url.split('/upload/');
+            if (urlParts.length > 1) {
+              const pathWithVersion = urlParts[1]; 
+              const pathWithoutVersion = pathWithVersion.replace(/^v\d+\//, ''); 
+              const publicId = pathWithoutVersion.substring(0, pathWithoutVersion.lastIndexOf('.')); 
+              if (publicId) {
+                await cloudinaryConfig.uploader.destroy(publicId);
+              }
+            }
+          } catch (error) {
+            console.error("Failed to delete old image from Cloudinary:", error);
+          }
+        };
+
+        await Promise.all([
+          deleteFromCloudinary(id_front_url),
+          deleteFromCloudinary(id_back_url),
+          deleteFromCloudinary(selfie_url)
+        ]);
+      }
+    } catch (dbError) {
+      console.error("Failed fetching existing KYC for deletion:", dbError);
+    }
+
+    // helper upload function
+    const uploadToCloud = async (file: any) => {
+      const result = await cloudinaryConfig.uploader.upload(file.path, {
+        folder: 'vfoot/kyc'
+      });
+      fs.unlinkSync(file.path);
+      return result.secure_url;
+    };
+
+    // upload images
+    const idFrontUrl = await uploadToCloud(files['id_front'][0]);
+    const idBackUrl = await uploadToCloud(files['id_back'][0]);
+    const selfieUrl = await uploadToCloud(files['selfie'][0]);
+
+    // combine payload
+    const payload = {
+      user_id,
+      id_front_url: idFrontUrl,
+      id_back_url: idBackUrl,
+      selfie_url: selfieUrl,
+      nationality: req.body.nationality,
+      date_of_birth: req.body.date_of_birth,
+      status: 'PENDING'
+    };
 
     const result = await submitStep2(payload);
 

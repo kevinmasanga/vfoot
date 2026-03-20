@@ -15,7 +15,7 @@ import { getCounties,getCountyByCode  } from "../controller/controlCounties";
 import { getCampuses, getCampusById, addCampus, updateCampus, deleteCampus } from "../controller/controlCampuses";
 import { controlCreateTournament, controlGetAllTournaments, controlGetTournamentById, controlUpdateTournament, controlDeleteTournament } from "../controller/controlTournament";
 import { createLeagueController, getAllLeagues, updateLeagueController, getLeagueByIdController, deleteLeagueController, joinLeagueController } from "../controller/controlLeagues";
-
+import upload  from "../middleware/upload";
 export const router = express.Router();
 
 
@@ -36,7 +36,13 @@ router.get('/users/:id',verifyRoles('ADMIN', 'SUPER_ADMIN', 'USER') , getUserByI
 router.delete('/users/:id', verifyRoles('SUPER_ADMIN','ADMIN' ,'USER') , deleteUser);
 //registration steps
 router.post('/users/step1', verifyRoles('USER'), controlStepOne);
-router.post('/users/step2', verifyRoles('USER'), controlStepTwo);
+router.post("/users/step2",
+    upload.fields([
+        { name: 'id_front', maxCount: 1 },
+        { name: 'id_back', maxCount: 1 },
+        { name: 'selfie', maxCount: 1 }
+    ]),
+    verifyRoles('USER'),controlStepTwo);
 router.post('/users/step3', verifyRoles('USER'), controlStepThree);
 
 

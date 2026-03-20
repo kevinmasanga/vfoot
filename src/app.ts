@@ -15,6 +15,7 @@ app.use(cors(controlCorsOption));
 //built-in middleware
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static(path.join(__dirname, "uploads")));
 app.use(cookieParser());
 
 app.use("/api/v1/", router);

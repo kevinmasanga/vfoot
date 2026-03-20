@@ -104,7 +104,8 @@ CREATE TABLE registration_profiles (
   full_name VARCHAR(150),
   pes_game_name VARCHAR(100),
   team_name VARCHAR(100),
-  konami_username VARCHAR(100),
+  konami_id VARCHAR(100) UNIQUE,
+  konami_username VARCHAR(100) UNIQUE,
 
   -- STEP 3: Campus & Student Info
   county_code INT REFERENCES counties(county_code),
@@ -251,6 +252,7 @@ CREATE TABLE campuses (
     created_at TIMESTAMP DEFAULT NOW()
 );
 ```
+
 
 **Purpose:** Registration window control.
 
