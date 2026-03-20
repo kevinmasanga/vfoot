@@ -48,5 +48,5 @@ export const verifyJwt = (req: Request, res: Response, next: NextFunction) => {
     req.user = payload.userInfo;
 
     next();
-  });
+  });  
 };
