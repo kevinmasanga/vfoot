@@ -15,6 +15,8 @@ import { getCounties,getCountyByCode  } from "../controller/controlCounties";
 import { getCampuses, getCampusById, addCampus, updateCampus, deleteCampus } from "../controller/controlCampuses";
 import { controlCreateTournament, controlGetAllTournaments, controlGetTournamentById, controlUpdateTournament, controlDeleteTournament } from "../controller/controlTournament";
 import { createLeagueController, getAllLeagues, updateLeagueController, getLeagueByIdController, deleteLeagueController, joinLeagueController } from "../controller/controlLeagues";
+import { getLeagueFixturesController, scheduleFixtureController } from "../controller/controlFixtures";
+import { submitResultController, verifyResultController, getResultsController } from "../controller/result.controller";
 import upload  from "../middleware/upload";
 export const router = express.Router();
 
@@ -78,3 +80,15 @@ router.put('/leagues/:id', verifyRoles('SUPER_ADMIN', 'ADMIN'), updateLeagueCont
 router.delete('/leagues/:id', verifyRoles('SUPER_ADMIN', 'ADMIN'), deleteLeagueController);
 
 router.post('/leagues/join', verifyRoles('USER'), joinLeagueController);
+
+router.post('/leagues/fixtures', verifyRoles('SUPER_ADMIN', 'ADMIN', 'USER'), getLeagueFixturesController);
+
+router.post('/leagues/fixtures/schedule', verifyRoles('SUPER_ADMIN', 'ADMIN'), scheduleFixtureController);
+router.post('/leagues/fixtures/result',
+    upload.fields([
+        { name: 'screenshot_url', maxCount: 1 }
+    ]),
+    verifyRoles('SUPER_ADMIN', 'ADMIN', 'USER'), submitResultController);
+
+router.post('/leagues/fixtures/result/verify', verifyRoles('SUPER_ADMIN', 'ADMIN'), verifyResultController);
+router.post('/leagues/fixtures/result/get', verifyRoles('SUPER_ADMIN', 'ADMIN', 'USER'), getResultsController);

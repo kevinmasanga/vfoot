@@ -15,6 +15,8 @@ const controlCounties_1 = require("../controller/controlCounties");
 const controlCampuses_1 = require("../controller/controlCampuses");
 const controlTournament_1 = require("../controller/controlTournament");
 const controlLeagues_1 = require("../controller/controlLeagues");
+const controlFixtures_1 = require("../controller/controlFixtures");
+const result_controller_1 = require("../controller/result.controller");
 const upload_1 = __importDefault(require("../middleware/upload"));
 exports.router = express_1.default.Router();
 //unprotected routes
@@ -61,3 +63,10 @@ exports.router.get('/leagues/:id', (0, verifyRoles_1.verifyRoles)('SUPER_ADMIN',
 exports.router.put('/leagues/:id', (0, verifyRoles_1.verifyRoles)('SUPER_ADMIN', 'ADMIN'), controlLeagues_1.updateLeagueController);
 exports.router.delete('/leagues/:id', (0, verifyRoles_1.verifyRoles)('SUPER_ADMIN', 'ADMIN'), controlLeagues_1.deleteLeagueController);
 exports.router.post('/leagues/join', (0, verifyRoles_1.verifyRoles)('USER'), controlLeagues_1.joinLeagueController);
+exports.router.post('/leagues/fixtures', (0, verifyRoles_1.verifyRoles)('SUPER_ADMIN', 'ADMIN', 'USER'), controlFixtures_1.getLeagueFixturesController);
+exports.router.post('/leagues/fixtures/schedule', (0, verifyRoles_1.verifyRoles)('SUPER_ADMIN', 'ADMIN'), controlFixtures_1.scheduleFixtureController);
+exports.router.post('/leagues/fixtures/result', upload_1.default.fields([
+    { name: 'screenshot_url', maxCount: 1 }
+]), (0, verifyRoles_1.verifyRoles)('SUPER_ADMIN', 'ADMIN', 'USER'), result_controller_1.submitResultController);
+exports.router.post('/leagues/fixtures/result/verify', (0, verifyRoles_1.verifyRoles)('SUPER_ADMIN', 'ADMIN'), result_controller_1.verifyResultController);
+exports.router.post('/leagues/fixtures/result/get', (0, verifyRoles_1.verifyRoles)('SUPER_ADMIN', 'ADMIN', 'USER'), result_controller_1.getResultsController);

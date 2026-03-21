@@ -25,7 +25,7 @@ export const joinLeague = async (user_id: string, league_id: string ) => {
         
         const checkRegistrationProfile = await client.query("SELECT * FROM registration_profiles WHERE user_id = $1", [user_id]);
         if(checkRegistrationProfile.rows.length === 0){
-            return {success: false, message: "User not found"}
+            return {success: false, message: "Complete all registration step to join league"}
         }
         if(checkRegistrationProfile.rows[0]?.campus_id !== checkLeague.rows[0]?.campus_id){
             return {success: false, message: "You are not in the same campus"}

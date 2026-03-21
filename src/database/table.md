@@ -278,17 +278,17 @@ CREATE TABLE tournaments (
 ```
 
 ```sql
-CREATE TABLE fixtures (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    tournament_id UUID NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
-    home_player UUID REFERENCES users(id) NOT NULL,   
-    away_player UUID REFERENCES users(id) NOT NULL,   
-    scheduled_at TIMESTAMP NOT NULL,
-    venue VARCHAR(100) DEFAULT 'Online',
-    status VARCHAR(50) DEFAULT 'scheduled',
-    created_at TIMESTAMP DEFAULT NOW(),
-    updated_at TIMESTAMP DEFAULT NOW()
-);
+--CREATE TABLE fixtures (
+    --id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    --tournament_id UUID NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+    --home_player UUID REFERENCES users(id) NOT NULL,   
+    --away_player UUID REFERENCES users(id) NOT NULL,   
+    --scheduled_at TIMESTAMP NOT NULL,
+    --venue VARCHAR(100) DEFAULT 'Online',
+    --status VARCHAR(50) DEFAULT 'scheduled',
+    --created_at TIMESTAMP DEFAULT NOW(),
+    --updated_at TIMESTAMP DEFAULT NOW()
+--);
 
 ```
 
@@ -351,16 +351,35 @@ CREATE TABLE league_fixtures (
 ```sql
 CREATE TABLE league_results (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    fixture_id UUID REFERENCES league_fixtures(id) ON DELETE CASCADE,
+    fixture_id UUID UNIQUE REFERENCES league_fixtures(id) ON DELETE CASCADE,
 
     player1_score INT,
     player2_score INT,
 
-    submitted_by UUID REFERENCES users(id),
+    verified_by UUID REFERENCES users(id),
+    verified_at TIMESTAMP,
 
     verified BOOLEAN DEFAULT false,
+    rejection_reason TEXT,
 
     created_at TIMESTAMP DEFAULT NOW()
+);
+ ```
+ ```sql
+ CREATE TABLE match_submissions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    fixture_id UUID REFERENCES league_fixtures(id) ON DELETE CASCADE,
+    submitted_by UUID REFERENCES users(id),
+
+    player1_score INT,
+    player2_score INT,
+
+    screenshot_url TEXT,
+
+    created_at TIMESTAMP DEFAULT NOW(),
+
+    UNIQUE (fixture_id, submitted_by)
 );
  ```
  ```sql

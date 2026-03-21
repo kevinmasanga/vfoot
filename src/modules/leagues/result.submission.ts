@@ -1,0 +1,322 @@
+import { pool } from "../../database/connectDb";
+
+export const submitResult = async (
+  fixture_id: string,
+  user_id: string,
+  player1_score: number,
+  player2_score: number,
+  screenshot_url: string
+) => {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    // Check fixture
+    const fixtureRes = await client.query(
+      `SELECT * FROM league_fixtures WHERE id = $1`,
+      [fixture_id]
+    );
+    // console.log(fixtureRes.rows)
+
+    if (fixtureRes.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return { success: false, message: "Fixture not found" };
+    }
+
+    const fixture = fixtureRes.rows[0];
+
+    // Check player belongs to match
+    if (fixture.player1_id !== user_id && fixture.player2_id !== user_id) {
+      await client.query("ROLLBACK");
+      return { success: false, message: "You are not part of this match" };
+    }
+    
+    if (fixture.scheduled_at === null) {
+      await client.query("ROLLBACK");
+      return { success: false, message: "Match not scheduled" };
+    }
+
+    // Prevent completed match submissions
+    if (fixture.status === "COMPLETED") {
+      await client.query("ROLLBACK");
+      return { success: false, message: "Match already completed" };
+    }
+
+    // Prevent duplicate submission
+    const existing = await client.query(
+      `SELECT 1 FROM match_submissions 
+       WHERE fixture_id = $1 AND submitted_by = $2`,
+      [fixture_id, user_id]
+    );
+
+    if (existing.rows.length > 0) {
+      await client.query("ROLLBACK");
+      return { success: false, message: "You already submitted" };
+    }
+
+    // Insert submission
+    await client.query(
+      `INSERT INTO match_submissions 
+       (fixture_id, submitted_by, player1_score, player2_score, screenshot_url)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [fixture_id, user_id, player1_score, player2_score, screenshot_url]
+    );
+
+    // Count submissions
+    const countRes = await client.query(
+      `SELECT COUNT(*) FROM match_submissions WHERE fixture_id = $1`,
+      [fixture_id]
+    );
+
+    const submissionsCount = parseInt(countRes.rows[0].count);
+
+    // Update fixture status
+    if (submissionsCount === 1) {
+      await client.query(
+        `UPDATE league_fixtures 
+         SET status = 'AWAITING_OPPONENT' 
+         WHERE id = $1`,
+        [fixture_id]
+      );
+    }
+
+    if (submissionsCount === 2) {
+      await client.query(
+        `UPDATE league_fixtures 
+         SET status = 'UNDER_REVIEW' 
+         WHERE id = $1`,
+        [fixture_id]
+      );
+    }
+
+    await client.query("COMMIT");
+
+    return { success: true, message: "Result submitted successfully" };
+
+  } catch (error: any) {
+    await client.query("ROLLBACK");
+    return { success: false, message: error.message };
+  } finally {
+    client.release();
+  }
+};
+
+export const verifyMatchResult = async (
+  fixture_id: string,
+  admin_id: string,
+  decision: "APPROVED" | "REJECTED",
+  rejection_reason?: string
+) => {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    // Get fixture
+    const fixtureRes = await client.query(
+      `SELECT * FROM league_fixtures WHERE id = $1`,
+      [fixture_id]
+    );
+
+    if (fixtureRes.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return { success: false, message: "Fixture not found" };
+    }
+
+    const fixture = fixtureRes.rows[0];
+
+    // 🔹 Get submissions
+    const submissionsRes = await client.query(
+      `SELECT * FROM match_submissions WHERE fixture_id = $1`,
+      [fixture_id]
+    );
+
+    if (submissionsRes.rows.length < 2) {
+      await client.query("ROLLBACK");
+      return { success: false, message: "Both players have not submitted" };
+    }
+    const isMatch = submissionsRes.rows[0].player1_score === submissionsRes.rows[1].player1_score && submissionsRes.rows[0].player2_score === submissionsRes.rows[1].player2_score;
+
+    if (!isMatch) {
+      await client.query("ROLLBACK");
+      return { success: false, message: "Scores do not match" };
+    }
+
+    const [s1, s2] = submissionsRes.rows;
+
+    if (decision === "REJECTED") {
+      await client.query(
+        `UPDATE league_results
+         SET verified = false, rejection_reason = $1
+         WHERE fixture_id = $2`,
+        [rejection_reason || "Rejected by admin", fixture_id]
+      );
+
+      await client.query("ROLLBACK");
+      return { success: false, message: "Result rejected" };
+    }
+
+    // both score matches
+    const score1 = parseInt(s1.player1_score, 10);
+    const score2 = parseInt(s1.player2_score, 10);
+
+    // Insert final result
+    await client.query(
+      `INSERT INTO league_results 
+       (fixture_id, player1_score, player2_score, verified, verified_by, verified_at)
+       VALUES ($1, $2, $3, true, $4, NOW())
+       ON CONFLICT (fixture_id) DO UPDATE SET
+         player1_score = EXCLUDED.player1_score,
+         player2_score = EXCLUDED.player2_score,
+         verified = true,
+         verified_by = EXCLUDED.verified_by,
+         verified_at = NOW()
+      `,
+      [fixture_id, score1, score2, admin_id]
+    );
+    const resultRes = await client.query(
+      `SELECT verified FROM league_results WHERE fixture_id = $1`,
+      [fixture_id]
+    );
+
+    if (resultRes.rows.length && resultRes.rows[0].verified) {
+      await client.query("ROLLBACK");
+      return { success: false, message: "This match has already been verified" };
+    }
+
+    // Update standings (player 1)
+    await client.query(
+      `UPDATE league_players
+       SET 
+         matches_played = matches_played + 1,
+         wins = wins + CASE WHEN $1::int > $2::int THEN 1 ELSE 0 END,
+         draws = draws + CASE WHEN $1::int = $2::int THEN 1 ELSE 0 END,
+         losses = losses + CASE WHEN $1::int < $2::int THEN 1 ELSE 0 END,
+         goals_for = goals_for + $1::int,
+         goals_against = goals_against + $2::int,
+         points = points + 
+           CASE 
+             WHEN $1::int > $2::int THEN 3
+             WHEN $1::int = $2::int THEN 1
+             ELSE 0
+           END
+       WHERE user_id = $3 AND league_id = $4`,
+      [score1, score2, fixture.player1_id, fixture.league_id]
+    );
+
+    // Update standings (player 2)
+    await client.query(
+      `UPDATE league_players
+       SET 
+         matches_played = matches_played + 1,
+         wins = wins + CASE WHEN $2::int > $1::int THEN 1 ELSE 0 END,
+         draws = draws + CASE WHEN $1::int = $2::int THEN 1 ELSE 0 END,
+         losses = losses + CASE WHEN $2::int < $1::int THEN 1 ELSE 0 END,
+         goals_for = goals_for + $2::int,
+         goals_against = goals_against + $1::int,
+         points = points + 
+           CASE 
+             WHEN $2::int > $1::int THEN 3
+             WHEN $1::int = $2::int THEN 1
+             ELSE 0
+           END
+       WHERE user_id = $3 AND league_id = $4`,
+      [score1, score2, fixture.player2_id, fixture.league_id]
+    );
+
+    //  Mark fixture completed
+    await client.query(
+      `UPDATE league_fixtures 
+       SET status = 'COMPLETED'
+       WHERE id = $1`,
+      [fixture_id]
+    );
+
+    await client.query("COMMIT");
+
+    return { success: true, message: "Match verified and standings updated" };
+
+  } catch (error: any) {
+    await client.query("ROLLBACK");
+    return { success: false, message: error.message };
+  } finally {
+    client.release();
+  }
+};
+
+
+
+export const getResultsWithLeaderboard = async (
+  user_id: string,
+  role: "USER" | "ADMIN" | "SUPER_ADMIN"
+) => {
+  const client = await pool.connect();
+
+  try {
+    let query = `
+      SELECT 
+        lr.id AS result_id,
+        lr.fixture_id,
+        lr.player1_score,
+        lr.player2_score,
+        lr.verified,
+        lr.verified_by,
+        lr.verified_at,
+        lr.rejection_reason,
+        f.status AS fixture_status,
+        l.title AS league_name,
+        l.season AS league_season,
+
+        -- Player 1 info
+        u1.username AS player1_name,
+        lp1.matches_played AS player1_matches_played,
+        lp1.wins AS player1_wins,
+        lp1.draws AS player1_draws,
+        lp1.losses AS player1_losses,
+        lp1.goals_for AS player1_goals_for,
+        lp1.goals_against AS player1_goals_against,
+        (lp1.goals_for - lp1.goals_against) AS player1_goal_diff,
+        lp1.points AS player1_points,
+
+        -- Player 2 info
+        u2.username AS player2_name,
+        lp2.matches_played AS player2_matches_played,
+        lp2.wins AS player2_wins,
+        lp2.draws AS player2_draws,
+        lp2.losses AS player2_losses,
+        lp2.goals_for AS player2_goals_for,
+        lp2.goals_against AS player2_goals_against,
+        (lp2.goals_for - lp2.goals_against) AS player2_goal_diff,
+        lp2.points AS player2_points
+
+      FROM league_results lr
+      JOIN league_fixtures f ON lr.fixture_id = f.id
+      JOIN leagues l ON f.league_id = l.id
+      JOIN users u1 ON f.player1_id = u1.id
+      JOIN users u2 ON f.player2_id = u2.id
+      LEFT JOIN league_players lp1 
+        ON lp1.user_id = f.player1_id AND lp1.league_id = f.league_id
+      LEFT JOIN league_players lp2 
+        ON lp2.user_id = f.player2_id AND lp2.league_id = f.league_id
+    `;
+
+    const params: any[] = [];
+
+    // 🔹 Role-based filter
+    if (role === "USER") {
+      query += ` WHERE f.player1_id = $1 OR f.player2_id = $1`;
+      params.push(user_id);
+    }
+
+    query += ` ORDER BY lr.created_at DESC`;
+
+    const res = await client.query(query, params);
+
+    return { success: true, results: res.rows };
+  } catch (error: any) {
+    return { success: false, message: error.message };
+  } finally {
+    client.release();
+  }
+};

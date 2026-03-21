@@ -81,3 +81,85 @@ function roundRobin(players: string[]) {
 
   return rounds;
 }
+
+export const getLeagueFixtures = async (league_id: string, user?: {id: string, role: string}) => {
+  const client = await pool.connect();
+
+  try {
+    const checkLeague = await client.query( 
+      `SELECT * FROM leagues WHERE id = $1`,
+      [league_id]
+    );
+    if(checkLeague.rows.length === 0){
+      return { success: false, message: "League not found" };
+    }
+    
+    if(user?.role === "USER"){
+      const checkUser = await client.query(
+        `SELECT * FROM league_players WHERE league_id = $1 AND user_id = $2`,
+        [league_id, user.id]
+      );
+      if(checkUser.rows.length === 0){
+        return { success: false, message: "You are not in this league" };
+      }
+    }
+    
+  const fixturesRes = await client.query(
+
+    `
+    SELECT 
+      f.id AS fixture_id,
+      u1.username AS player1,
+      u2.username AS player2,
+      f.round,
+      f.status,
+      f.scheduled_at
+
+    FROM league_fixtures f
+
+    JOIN users u1 ON f.player1_id = u1.id
+    JOIN users u2 ON f.player2_id = u2.id
+
+    WHERE f.league_id = $1
+
+    ORDER BY f.scheduled_at ASC
+    `,
+    [league_id]
+  );
+
+    return { success: true, data: fixturesRes.rows };
+
+  } catch (error) {
+    return { success: false, message: "Failed to get league fixtures" };
+  } finally {
+    client.release();
+  }
+}
+
+//schedule fixture
+export const scheduleFixture = async (fixture_id: string, scheduled_at: Date) => {
+  const client = await pool.connect();
+
+  try {
+    const checkFixture = await client.query(
+      `SELECT * FROM league_fixtures WHERE id = $1`,
+      [fixture_id]
+    );
+    if(checkFixture.rows.length === 0){
+      return { success: false, message: "Fixture not found" };
+    }
+    if(checkFixture.rows[0].status !== "PENDING"){
+      return { success: false, message: "Fixture is already scheduled" };
+    }
+    await client.query(
+      `UPDATE league_fixtures SET scheduled_at = $1, status = 'SCHEDULED' WHERE id = $2`,
+      [scheduled_at, fixture_id]
+    );
+    return { success: true, message: "Fixture scheduled successfully" };
+  } catch (error: any) {
+    console.log(error)
+    return { success: false, message:error?.message };
+  } finally {
+    client.release();
+  }
+}
