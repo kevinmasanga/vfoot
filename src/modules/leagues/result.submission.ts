@@ -1,4 +1,8 @@
 import { pool } from "../../database/connectDb";
+import {formatZodError} from "../../utils/formatZodError";
+import {tournamentResultSchema} from "../../schema/schemaCheck";
+import {tournamentResult} from "../../types/types";
+
 
 export const submitResult = async (
   fixture_id: string,
@@ -401,3 +405,183 @@ export const getResultsWithLeaderboard = async (
     client.release();
   }
 };
+
+export const submitTournamentResult = async (input: tournamentResult) => {
+  const parsed = tournamentResultSchema.safeParse(input);
+
+  if(!parsed.success){
+    return { success: false, message: formatZodError(parsed.error) };
+  }
+  const { match_id, submitted_by, player1_score, player2_score, screenshot_url } = parsed.data;
+  const client = await pool.connect();
+
+  try {
+    const tournamentMatch = await client.query( 
+      `SELECT * FROM tournament_matches WHERE id = $1`,
+      [match_id]
+    );
+    if(tournamentMatch.rows.length === 0){
+      return { success: false, message: "Match not found" };
+    }
+    const match = tournamentMatch.rows[0];
+
+    //prevent anyone from submitting only players who played in the match
+    if(match.player1_id !== submitted_by && match.player2_id !== submitted_by){
+      return { success: false, message: "You are not authorized to submit the result" };
+    }
+    
+    if(match.status === "PENDING"){
+      return {
+        success: false,
+        message: "Match not activated"
+      }
+        
+    }
+    if(match.status === "COMPLETED"){
+      return {
+        success: false,
+        message: "Match already completed"
+      }
+    }
+    const existing = await client.query(
+      `SELECT *FROM match_submissions WHERE match_id = $1 AND submitted_by = $2`,
+      [match_id, submitted_by]
+    );
+    if(existing.rows.length > 0){
+      return { success: false, message: "You have already submitted the result" };
+    }
+    
+    const query = `INSERT INTO match_submissions (match_id, submitted_by, player1_score, player2_score, screenshot_url) VALUES ($1, $2, $3, $4, $5) RETURNING *`;
+    const values = [match_id, submitted_by, player1_score, player2_score, screenshot_url];
+    const result = await client.query(query, values);
+    return { success: true, message: "Result submitted successfully", data: result.rows[0] };
+    
+  } catch (error: any) {
+    return { success: false, message: error.message };
+  } finally {
+    client.release();
+  }
+}
+
+export const verifyTournamentResult = async (
+  match_id: string,
+  admin_id: string,
+  decision: "VERIFIED" | "REJECTED",
+  rejection_reason?: string
+) => {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    // Get match
+    const matchRes = await client.query(
+      `SELECT * FROM tournament_matches WHERE id = $1`,
+      [match_id]
+    );
+
+    if (!matchRes.rows.length) {
+      throw new Error("Match not found");
+    }
+
+    const match = matchRes.rows[0];
+
+    if (match.status === "COMPLETED") {
+      throw new Error("Match already completed");
+    }
+
+    // Get submissions
+    const submissionsRes = await client.query(
+      `SELECT * FROM match_submissions WHERE match_id = $1`,
+      [match_id]
+    );
+
+    if (submissionsRes.rows.length < 2) {
+      throw new Error("Both players have not submitted results");
+    }
+
+    const [s1, s2] = submissionsRes.rows;
+
+    // Handle rejection
+    if (decision === "REJECTED") {
+      await client.query(
+        `UPDATE tournament_matches
+         SET status = 'REJECTED'
+         WHERE id = $1`,
+        [match_id]
+      );
+
+      await client.query("COMMIT");
+
+      return { success: false, message: rejection_reason || "Result rejected" };
+    }
+
+    //  Parse scores safely
+    const p1_score = parseInt(s1.player1_score, 10);
+    const p2_score = parseInt(s1.player2_score, 10);
+
+    const p1_score_2 = parseInt(s2.player1_score, 10);
+    const p2_score_2 = parseInt(s2.player2_score, 10);
+
+    //  Ensure both submissions match
+    if (p1_score !== p1_score_2 || p2_score !== p2_score_2) {
+      throw new Error("Score mismatch between players");
+    }
+
+    //  Determine winner
+    let winner_id: string;
+    let loser_id: string;
+
+    if (p1_score > p2_score) {
+      winner_id = match.player1_id;
+      loser_id = match.player2_id;
+    } else if (p2_score > p1_score) {
+      winner_id = match.player2_id;
+      loser_id = match.player1_id;
+    } else {
+      throw new Error("Draws are not allowed in knockout tournaments");
+    }
+
+    //  Update match
+    await client.query(
+      `UPDATE tournament_matches
+       SET 
+         player1_score = $1::int,
+         player2_score = $2::int,
+         winner_id = $3,
+         status = 'COMPLETED'
+       WHERE id = $4`,
+      [p1_score, p2_score, winner_id, match_id]
+    );
+
+    // Eliminate loser
+    await client.query(
+      `UPDATE tournament_players
+       SET eliminated = true
+       WHERE tournament_id = $1 AND user_id = $2`,
+      [match.tournament_id, loser_id]
+    );
+
+    await client.query("COMMIT");
+
+    return {
+      success: true,
+      message: "Match verified successfully",
+      data: { winner_id, loser_id }
+    };
+
+  } catch (error: any) {
+    await client.query("ROLLBACK");
+
+    return {
+      success: false,
+      message: error.message
+    };
+  } finally {
+    client.release();
+  }
+};
+  
+
+  
+  

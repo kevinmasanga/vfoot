@@ -263,34 +263,56 @@ CREATE TABLE campuses (
 ```sql
 CREATE TABLE tournaments (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    league_id UUID REFERENCES leagues(id) ON DELETE CASCADE,
-    title VARCHAR(255) NOT NULL,
-    type VARCHAR(50) NOT NULL,         -- e.g. 'Campus', 'National'
-    campus_id UUID REFERENCES campuses(id),  -- optional, only for campus-level tournaments
-    year INT NOT NULL,
-    status VARCHAR(50) NOT NULL,       -- e.g. 'upcoming', 'ongoing', 'completed'
-    match_type VARCHAR(20) DEFAULT '1v1',
-    group_size INT DEFAULT 4,          -- number of players per group
-    knockout_stages BOOLEAN DEFAULT TRUE,
-    rules JSONB,                       -- flexible rules storage
-    created_at TIMESTAMP DEFAULT NOW(),
-    updated_at TIMESTAMP DEFAULT NOW()
+
+    name VARCHAR(255),
+    league_id UUID REFERENCES leagues(id),
+
+    max_players INT DEFAULT 16,
+    status VARCHAR(50) DEFAULT 'REGISTRATION_OPEN',
+
+    requires_invite BOOLEAN DEFAULT false,
+
+    start_date TIMESTAMP,
+    end_date TIMESTAMP,
+
+    created_at TIMESTAMP DEFAULT NOW()
 );
 
 ```
 
 ```sql
---CREATE TABLE fixtures (
-    --id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    --tournament_id UUID NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
-    --home_player UUID REFERENCES users(id) NOT NULL,   
-    --away_player UUID REFERENCES users(id) NOT NULL,   
-    --scheduled_at TIMESTAMP NOT NULL,
-    --venue VARCHAR(100) DEFAULT 'Online',
-    --status VARCHAR(50) DEFAULT 'scheduled',
-    --created_at TIMESTAMP DEFAULT NOW(),
-    --updated_at TIMESTAMP DEFAULT NOW()
---);
+CREATE TABLE tournament_players (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    tournament_id UUID REFERENCES tournaments(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES users(id),
+
+    seed INT,
+
+    eliminated BOOLEAN DEFAULT false,
+
+    UNIQUE (tournament_id, user_id)
+);
+
+```
+
+```sql
+CREATE TABLE tournament_matches (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    tournament_id UUID REFERENCES tournaments(id),
+
+    player1_id UUID REFERENCES users(id),
+    player2_id UUID REFERENCES users(id),
+
+    round INT, -- 1 = quarter, 2 = semi, 3 = final
+
+    winner_id UUID REFERENCES users(id),
+
+    status VARCHAR(50) DEFAULT 'PENDING',
+
+    created_at TIMESTAMP DEFAULT NOW()
+);
 
 ```
 
@@ -374,6 +396,7 @@ CREATE TABLE league_results (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 
     fixture_id UUID REFERENCES league_fixtures(id) ON DELETE CASCADE,
+    match_id UUID REFERENCES tournament_matches(id) ON DELETE CASCADE,
     submitted_by UUID REFERENCES users(id),
 
     player1_score INT,

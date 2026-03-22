@@ -215,3 +215,56 @@ export const deleteLeague = async (id: string) => {
         client.release();
     }
 }
+
+export const getTop16Players = async (league_id: string) => {
+  const client = await pool.connect();
+
+  try {
+    //check if league exists
+    const checkLeague = await client.query(
+      `
+      SELECT * FROM leagues WHERE id = $1
+      `,
+      [league_id]
+    );
+    if (checkLeague.rows.length === 0) {
+      return {
+        success: false,
+        message: "League not found"
+      }
+    }
+    const league = await client.query(
+      `
+      SELECT 
+        lp.user_id, 
+        u.username, 
+        lp.ranked_points AS rp, 
+        lp.courtesy_points AS cp, 
+        lp.points, 
+        (lp.goals_for - lp.goals_against) AS goal_diff,
+        (lp.ranked_points * 0.5 + lp.courtesy_points * 0.2 + lp.points * 0.2 + (lp.goals_for - lp.goals_against) * 0.1) AS total_score
+      FROM league_players lp
+      JOIN users u ON lp.user_id = u.id
+      WHERE lp.league_id = $1
+        AND lp.ranked_points >= 0      -- optional threshold
+        AND lp.courtesy_points >= 0      -- optional threshold
+      ORDER BY total_score DESC
+      LIMIT 16
+      `,
+      [league_id]
+    );
+
+    return {
+      success: true,
+      message: "Top 16 players retrieved successfully",
+      data: league.rows
+    }
+  } catch (error: any) {
+    return {
+      success: false,
+      message: error.message
+    };
+  } finally {
+    client.release();
+  }
+};

@@ -1,94 +1,128 @@
+import {createTournament, updateTournament, setupLeagueTournament, activateTournamentMatch, getTournamentMatches} from "../modules/tournaments/tournament";
 import {Request, Response} from "express";
-import { createTournament, getAllTournaments, getTournamentById, updateTournament, deleteTournament } from "../modules/tournaments/tournament";
-
-
-export const controlCreateTournament = async (req: Request, res: Response) => {
+import { pool } from "../database/connectDb";
+export const createTournamentController = async (req: Request, res: Response) => {
     try {
-        const result = await createTournament(req.body);
-
-        if(!result.success){
-            return res.status(400).json(result);
+        const tournament = await createTournament(req.body);
+        if (!tournament.success) {
+            return res.status(400).json({ success: false, message: tournament.message });
         }
-
-        res.status(201).json({
-            message: "Tournament created successfully",
-            data: result
-        });
-    } catch (error: any) {
-        console.log(error)
-        res.status(500).json({ 
-            success: false,
-            message: error.message 
-        });
+        return res.status(201).json({ success: true, message: tournament.message, data: tournament.data });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Failed to create tournament" });
     }
 }
 
-export const controlGetAllTournaments = async (req: Request, res: Response) => {
+//get all tournaments
+
+export const getAllTournamentsController = async (req: Request, res: Response) => {
     try {
-        const tournaments = await getAllTournaments();
-        res.status(200).json({
-            success: true,
-            data: tournaments
-        });
-    } catch (error: any) {
-        res.status(500).json({ message: error.message });
+        const client = await pool.connect();
+        const result = await client.query(`SELECT * FROM tournaments`);
+        client.release();
+        if (result.rows.length === 0) {
+            return res.status(404).json({ success: false, message: "No tournaments found" });
+        }
+        return res.status(200).json({ success: true, message: "Tournaments retrieved successfully", data: result.rows });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Failed to retrieve tournaments" });
     }
 }
 
-export const controlGetTournamentById = async (req: Request, res: Response) => {
-    try {
-        const tournament = await getTournamentById(req.params.id);
+//get tournament by id
 
-        if(!tournament.success){
-            return res.status(400).json(tournament);
+export const getTournamentByIdController = async (req: Request, res: Response) => {
+    try {
+        const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+        const client = await pool.connect();
+        const result = await client.query(`SELECT * FROM tournaments WHERE id = $1`, [id]);
+        client.release();
+        if (result.rows.length === 0) {
+            return res.status(404).json({ success: false, message: "Tournament not found" });
         }
-        res.status(200).json({
-            success: true,
-            message: "Tournament retrieved successfully",
-            data: tournament
-        });
-    } catch (error: any) {
-        res.status(500).json({ 
-            success: false,
-            message: error.message 
-        });
+        return res.status(200).json({ success: true, message: "Tournament retrieved successfully", data: result.rows[0] });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Failed to retrieve tournament" });
+    }
+}
+
+//delete tournament
+
+export const deleteTournamentController = async (req: Request, res: Response) => {
+    try {
+        const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+        const client = await pool.connect();
+        const checkTournament = await client.query(`SELECT * FROM tournaments WHERE id = $1`, [id]);
+        if (checkTournament.rows.length === 0) {
+            return res.status(404).json({ success: false, message: "Tournament not found" });
+        }
+        const result = await client.query(`DELETE FROM tournaments WHERE id = $1`, [id]);
+        client.release();
+        return res.status(200).json({ success: true, message: "Tournament deleted successfully", data: result.rows[0] });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Failed to delete tournament" });
     }
 }
 
 //update tournament
-export const controlUpdateTournament = async (req: Request, res: Response) => {
-    try {
-        const result = await updateTournament(req.params.id, req.body);
 
-        // If updateTournament returned a structured error object
-        if (result && result.success === false) {
-            return res.status(400).json(result);
+export const updateTournamentController = async (req: Request, res: Response) => {
+    try {
+        const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+        const tournament = await updateTournament(id as string, req.body);
+        if (!tournament.success) {
+            return res.status(400).json({ success: false, message: tournament.message });
         }
-        res.status(200).json({
-            success: true,
-            data: result
-        });
-    } catch (error: any) {
-        res.status(500).json({ 
-            success: false,
-            message: error.message 
-        });
+        return res.status(200).json({ success: true, message: tournament.message, data: tournament.data });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Failed to update tournament" });
     }
-};
+}
 
-
-//delete tournament
-export const controlDeleteTournament = async (req: Request, res: Response) => {
+export const setupLeagueTournamentController = async (req: Request, res: Response) => {
     try {
-        await deleteTournament(req.params.id);
-        res.status(200).json({
-            success: true,
-            message: "Tournament deleted successfully"
-        });
-    } catch (error: any) {
-        res.status(500).json({ 
-            success: false,
-            message: error.message 
-        });
+        const { tournament_id, league_id } = req.body;
+        if(!tournament_id || !league_id){
+            return res.status(400).json({ success: false, message: "Tournament id and league id are required" });
+        }
+        const tournament = await setupLeagueTournament(tournament_id, league_id);
+        if (!tournament.success) {
+            return res.status(400).json({ success: false, message: tournament.message });
+        }
+        return res.status(200).json({ success: true, message: tournament.message });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Failed to setup league tournament" });
+    }
+}
+
+export const activateMatchController = async (req: Request, res: Response) => {
+    try {
+        const match_id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+        if(!match_id){
+            return res.status(400).json({ success: false, message: "Match id is required" });
+        }
+        const tournament = await activateTournamentMatch(match_id);
+        if (!tournament.success) {
+            return res.status(400).json({ success: false, message: tournament.message });
+        }
+        return res.status(200).json({ success: true, message: tournament.message });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Failed to activate match" });
+    }
+}
+
+export const getTournamentMatchesController = async (req: Request, res: Response) => {
+    try {
+        const tournament_id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+        if(!tournament_id){
+            return res.status(400).json({ success: false, message: "Tournament id is required" });
+        }
+        const tournament = await getTournamentMatches(tournament_id);
+        if (!tournament.success) {
+            return res.status(400).json({ success: false, message: tournament.message });
+        }
+        return res.status(200).json({ success: true, message: tournament.message, data: tournament.data });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: "Failed to get tournament matches" });
     }
 }

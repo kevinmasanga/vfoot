@@ -13,10 +13,10 @@ import { LoginUser } from "../controller/controlLogin";
 import { controlReviewKyc } from "../controller/controlReviewKyc";
 import { getCounties,getCountyByCode  } from "../controller/controlCounties";
 import { getCampuses, getCampusById, addCampus, updateCampus, deleteCampus } from "../controller/controlCampuses";
-import { controlCreateTournament, controlGetAllTournaments, controlGetTournamentById, controlUpdateTournament, controlDeleteTournament } from "../controller/controlTournament";
-import { createLeagueController, getAllLeagues, updateLeagueController, getLeagueByIdController, deleteLeagueController, joinLeagueController } from "../controller/controlLeagues";
+import { createTournamentController, getAllTournamentsController, getTournamentByIdController, updateTournamentController, deleteTournamentController ,setupLeagueTournamentController, activateMatchController, getTournamentMatchesController} from "../controller/controlTournament";
+import { createLeagueController, getAllLeagues, updateLeagueController, getLeagueByIdController, deleteLeagueController, joinLeagueController, getTop16PlayersController } from "../controller/controlLeagues";
 import { getLeagueFixturesController, scheduleFixtureController } from "../controller/controlFixtures";
-import { submitResultController, verifyResultController, getResultsController } from "../controller/result.controller";
+import { submitResultController, verifyResultController, getResultsController, submitTournamentResults , verifyTournamentResultController} from "../controller/result.controller";
 import { createInvitationCodeController, updateInvitationCodeController, deleteInvitationCodeController, getInvitationCodeController, getInvitationCodeByCodeController } from "../controller/invitation.controller";
 import upload  from "../middleware/upload";
 export const router = express.Router();
@@ -67,11 +67,20 @@ router.post('/kyc/review', verifyRoles("ADMIN", "SUPER_ADMIN"), controlReviewKyc
 router.post('/stkpush', verifyRoles('SUPER_ADMIN', 'ADMIN', 'USER'), triggerStkPush);
 
 //tournaments
-router.post('/tournaments', verifyRoles('SUPER_ADMIN', 'ADMIN'), controlCreateTournament);
-router.get('/tournaments', verifyRoles('SUPER_ADMIN', 'ADMIN'), controlGetAllTournaments);
-router.get('/tournaments/:id', verifyRoles('SUPER_ADMIN', 'ADMIN'), controlGetTournamentById);
-router.put('/tournaments/:id', verifyRoles('SUPER_ADMIN', 'ADMIN'), controlUpdateTournament);
-router.delete('/tournaments/:id', verifyRoles('SUPER_ADMIN', 'ADMIN'), controlDeleteTournament);
+router.post('/tournaments', verifyRoles('SUPER_ADMIN', 'ADMIN'), createTournamentController);
+router.get('/tournaments', verifyRoles('SUPER_ADMIN', 'ADMIN'), getAllTournamentsController);
+router.get('/tournaments/:id', verifyRoles('SUPER_ADMIN', 'ADMIN'), getTournamentByIdController);
+router.put('/tournaments/:id', verifyRoles('SUPER_ADMIN', 'ADMIN'), updateTournamentController);
+router.delete('/tournaments/:id', verifyRoles('SUPER_ADMIN', 'ADMIN'), deleteTournamentController);
+router.post('/tournaments/setup-league', verifyRoles('SUPER_ADMIN', 'ADMIN'), setupLeagueTournamentController);
+router.post('/tournaments/activate-match/:id', verifyRoles('SUPER_ADMIN', 'ADMIN'), activateMatchController);
+router.get('/tournaments/matches/:id', verifyRoles('SUPER_ADMIN', 'ADMIN'), getTournamentMatchesController);
+router.post('/tournaments/matches/result',
+    upload.fields([
+        { name: 'screenshot_url', maxCount: 1 }
+    ]),
+    verifyRoles('SUPER_ADMIN', 'ADMIN', 'USER'), submitTournamentResults);
+router.post('/tournaments/matches/result/verify', verifyRoles('SUPER_ADMIN', 'ADMIN'), verifyTournamentResultController);
 
 //leagues
 router.post('/leagues', verifyRoles('SUPER_ADMIN', 'ADMIN'), createLeagueController);
@@ -93,6 +102,8 @@ router.post('/leagues/fixtures/result',
 
 router.post('/leagues/fixtures/result/verify', verifyRoles('SUPER_ADMIN', 'ADMIN'), verifyResultController);
 router.post('/leagues/fixtures/result/get', verifyRoles('SUPER_ADMIN', 'ADMIN', 'USER'), getResultsController);
+
+router.get('/leagues/:league_id/top16', verifyRoles('SUPER_ADMIN', 'ADMIN', 'USER'), getTop16PlayersController);
 
 //invitation codes
 router.post('/invitation-codes', verifyRoles('SUPER_ADMIN', 'ADMIN'), createInvitationCodeController);

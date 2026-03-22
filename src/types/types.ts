@@ -42,18 +42,6 @@ export interface personalDetails {
   konami_id: string
 }
 
-export interface tournament {
-  title: string,
-  type: 'campus' | 'national',
-  campus_id: string,
-  year: number,
-  status: string,
-  match_type: string,
-  group_size: number,
-  knockout_stages: boolean,
-  rules: object
-}
-
 export interface Leagues {
   id?: string,
   title: string,
@@ -98,3 +86,48 @@ export interface InvitationCode {
   created_at?: Date,
   updated_at?: Date
 }
+
+export interface tournaments {
+  id?: string,
+  name?: string,
+  league_id: string,
+  max_players: number,
+  status: 'REGISTRATION_OPEN' | 'REGISTRATION_CLOSED' | 'PLAY_OFF' | 'FINAL',
+  requires_invite: boolean,
+  start_date: Date,
+  end_date: Date,
+  created_at?: Date,
+  updated_at?: Date
+}
+
+export interface tournamentPlayers {
+  id?: string,
+  tournament_id: string,
+  user_id: string,
+  seed: number,
+  eliminated?: boolean,
+  
+}
+export interface tournamentMatches {
+  id?: string,
+  tournament_id: string,
+  round: number,
+  player1_id: string,
+  player2_id: string,
+  winner_id: string,
+  status: 'PENDING' | 'COMPLETED',
+  created_at?: Date,
+  updated_at?: Date
+}
+export interface tournamentResult {
+  id?: string,
+  match_id: string,
+  submitted_by: string,
+  player1_score: number,
+  player2_score: number,
+  screenshot_url?: string,
+  created_at?: Date,
+  updated_at?: Date
+}
+
+  

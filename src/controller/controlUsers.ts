@@ -121,10 +121,31 @@ export const controlStepOne = async (req: Request, res: Response) => {
 
 
 export const controlStepTwo = async (req: Request, res: Response) => {
+  const cleanupLocal = () => {
+    if (req.files) {
+      const filesInfo = req.files as { [fieldname: string]: Express.Multer.File[] };
+      Object.values(filesInfo).flat().forEach(file => {
+        if (fs.existsSync(file.path)) fs.unlinkSync(file.path);
+      });
+    }
+  };
+
+  const newPublicIds: string[] = [];
+  const cleanupCloud = async () => {
+    for (const id of newPublicIds) {
+      try {
+        await cloudinaryConfig.uploader.destroy(id);
+      } catch (e) {
+        console.error("Cloudinary rollback error:", e);
+      }
+    }
+  };
+
   try {
     const user_id = req.user?.id;
 
     if (!user_id) {
+      cleanupLocal();
       return res.status(401).json({
         success: false,
         message: "Unauthorized"
@@ -140,6 +161,7 @@ export const controlStepTwo = async (req: Request, res: Response) => {
       !files['id_back'] ||
       !files['selfie']
     ) {
+      cleanupLocal();
       return res.status(400).json({
         success: false,
         message: "All KYC images are required"
@@ -159,8 +181,6 @@ export const controlStepTwo = async (req: Request, res: Response) => {
         const deleteFromCloudinary = async (url: string) => {
           if (!url) return;
           try {
-            // Extracts standard Cloudinary URL to get the public_id
-            // Split by '/upload/' and then get the path after the version number and strip extension
             const urlParts = url.split('/upload/');
             if (urlParts.length > 1) {
               const pathWithVersion = urlParts[1]; 
@@ -185,26 +205,33 @@ export const controlStepTwo = async (req: Request, res: Response) => {
       console.error("Failed fetching existing KYC for deletion:", dbError);
     }
 
-    // helper upload function
+    // helper upload function returning public_id for tracking
     const uploadToCloud = async (file: any) => {
       const result = await cloudinaryConfig.uploader.upload(file.path, {
         folder: 'vfoot/kyc'
       });
-      fs.unlinkSync(file.path);
-      return result.secure_url;
+      if (fs.existsSync(file.path)) {
+        fs.unlinkSync(file.path);
+      }
+      return { url: result.secure_url, publicId: result.public_id };
     };
 
-    // upload images
-    const idFrontUrl = await uploadToCloud(files['id_front'][0]);
-    const idBackUrl = await uploadToCloud(files['id_back'][0]);
-    const selfieUrl = await uploadToCloud(files['selfie'][0]);
+    // upload and track images
+    const idFrontData = await uploadToCloud(files['id_front'][0]);
+    newPublicIds.push(idFrontData.publicId);
+
+    const idBackData = await uploadToCloud(files['id_back'][0]);
+    newPublicIds.push(idBackData.publicId);
+
+    const selfieData = await uploadToCloud(files['selfie'][0]);
+    newPublicIds.push(selfieData.publicId);
 
     // combine payload
     const payload = {
       user_id,
-      id_front_url: idFrontUrl,
-      id_back_url: idBackUrl,
-      selfie_url: selfieUrl,
+      id_front_url: idFrontData.url,
+      id_back_url: idBackData.url,
+      selfie_url: selfieData.url,
       nationality: req.body.nationality,
       date_of_birth: req.body.date_of_birth,
       status: 'PENDING'
@@ -213,6 +240,7 @@ export const controlStepTwo = async (req: Request, res: Response) => {
     const result = await submitStep2(payload);
 
     if (!result.success) {
+      await cleanupCloud();
       return res.status(400).json(result);
     }
 
@@ -223,6 +251,8 @@ export const controlStepTwo = async (req: Request, res: Response) => {
     });
 
   } catch (error: any) {
+    cleanupLocal();
+    await cleanupCloud();
     return res.status(500).json({
       success: false,
       message: "Internal server error",

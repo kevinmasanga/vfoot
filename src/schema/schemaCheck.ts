@@ -80,16 +80,42 @@ export const mpesaPaymentTriggerSchema = z.object({
 
 //optional for update
 export const tournamentSchema = z.object({
-  title: z.string().optional(),
-  type: z.enum(["campus", "national"]).optional(),
-  campus_id: z.string().uuid().optional(),
-  year: z.number().int().min(2000).max(2100).optional(),
-  status: z.enum(["upcoming", "ongoing", "completed"]).optional(),
-  match_type: z.string().optional(),
-  group_size: z.number().int().min(2).max(10).optional(),
-  knockout_stages: z.boolean().optional(),
-  rules: z.object({}).optional()
-})
+  id: z.string().uuid().optional(),
+  name: z.string().optional(),
+  league_id: z.string().uuid().optional(),
+  max_players: z.number().int().positive().optional(),
+  status: z.enum(["REGISTRATION_OPEN", "REGISTRATION_CLOSED", "PLAY_OFF", "FINAL"]).optional(),
+  requires_invite: z.boolean().optional(),
+  start_date: z.string().refine(val => !isNaN(Date.parse(val)), {
+    message: "Invalid date format"
+  }).transform(val => new Date(val)).optional(),
+  end_date: z.string().refine(val => !isNaN(Date.parse(val)), {
+    message: "Invalid date format"
+  }).transform(val => new Date(val)).optional(),
+  created_at: z.date().optional(),
+  updated_at: z.date().optional()
+});
+export const tournamentMatchesSchema = z.object({
+  id: z.string().uuid().optional(),
+  tournament_id: z.string().uuid().optional(),
+  round: z.number().int().positive().optional(),
+  player1_id: z.string().uuid().optional(),
+  player2_id: z.string().uuid().optional(),
+  winner_id: z.string().uuid().optional(),
+  status: z.enum(["PENDING", "COMPLETED"]).optional(),
+  created_at: z.date().optional(),
+  updated_at: z.date().optional()
+});
+
+export const tournamentPlayersSchema = z.object({
+  id: z.string().uuid().optional(),
+  tournament_id: z.string().uuid().optional(),
+  user_id: z.string().uuid().optional(),
+  seed: z.number().int().positive().optional(),
+  eliminated: z.boolean().optional(),
+  created_at: z.date().optional(),
+  updated_at: z.date().optional()
+});
 
 //optional for update
 export const leaguesSchema = z.object({
@@ -141,3 +167,15 @@ export const invitationCodeSchema = z.object({
   created_at: z.date().optional(),
   updated_at: z.date().optional()
 })
+
+export const tournamentResultSchema = z.object({
+  match_id: z.string().uuid(),
+  submitted_by: z.string().uuid(),
+  player1_score: z.number().int().min(0),
+  player2_score: z.number().int().min(0),
+  screenshot_url: z.string().optional(),
+  created_at: z.date().optional(),
+  updated_at: z.date().optional()
+})
+  
+  

@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { createLeague, updateLeague, getLeagueById, deleteLeague } from "../modules/leagues/leagues";
+import { createLeague, updateLeague, getLeagueById, deleteLeague, getTop16Players } from "../modules/leagues/leagues";
 import { pool } from "../database/connectDb";
 import { joinLeague } from "../modules/leagues/joinLeague";
 
@@ -123,6 +123,24 @@ export const joinLeagueController = async (req: Request, res: Response) => {
                 message: "Unauthorized"
             });
         }
+    } catch (error: any) {
+        res.status(500).json({
+            success: false,
+            message: error?.message
+        });
+    }
+}
+
+export const getTop16PlayersController = async (req: Request, res: Response) => {
+    try {
+        const league_id = Array.isArray(req.params.league_id) ? req.params.league_id[0] : req.params.league_id;
+        const top16Players = await getTop16Players(league_id);
+
+        if (!top16Players.success) {
+            return res.status(400).json(top16Players);
+        }
+
+        res.status(200).json(top16Players);
     } catch (error: any) {
         res.status(500).json({
             success: false,
