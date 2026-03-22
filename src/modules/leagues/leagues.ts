@@ -15,10 +15,10 @@ export const createLeague = async (league: Leagues) => {
         }
     }
 
-    const { title, campus_id, category, season, year, status, start_date, end_date, max_players } = parsed.data;
+    const { title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite } = parsed.data;
 
-    const query = `INSERT INTO leagues (title, campus_id, category, season, year, status, start_date, end_date, max_players) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`;
-    const values = [title, campus_id, category, season, year, status, start_date, end_date, max_players];
+    const query = `INSERT INTO leagues (title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`;
+    const values = [title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite];
 
     const client = await pool.connect();
 
@@ -69,7 +69,7 @@ export const updateLeague = async (input: Leagues) => {
         };
     }
 
-    const { id, title, campus_id, category, season, year, status, start_date, end_date, max_players } = parsed.data;
+    const { id, title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite } = parsed.data;
 
     // check if league exists
     const checkLeague = await pool.query(`SELECT * FROM leagues WHERE id = $1`, [id]);
@@ -93,6 +93,11 @@ export const updateLeague = async (input: Leagues) => {
         }
         fields.push(`campus_id = $${index}`);
         values.push(campus_id);
+        index++;
+    }
+    if (requires_invite !== undefined && requires_invite !== null) {
+        fields.push(`requires_invite = $${index}`);
+        values.push(requires_invite);
         index++;
     }
     if (category) {

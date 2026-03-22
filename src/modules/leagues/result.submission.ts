@@ -69,7 +69,7 @@ export const submitResult = async (
       [fixture_id]
     );
 
-    const submissionsCount = parseInt(countRes.rows[0].count);
+    const submissionsCount = parseInt(countRes.rows[0].count, 10);
 
     // Update fixture status
     if (submissionsCount === 1) {
@@ -115,7 +115,7 @@ export const verifyMatchResult = async (
 
     // Get fixture
     const fixtureRes = await client.query(
-      `SELECT * FROM league_fixtures WHERE id = $1`,
+      `SELECT * FROM league_fixtures WHERE id = $1 FOR UPDATE`,
       [fixture_id]
     );
 
@@ -126,40 +126,122 @@ export const verifyMatchResult = async (
 
     const fixture = fixtureRes.rows[0];
 
-    // 🔹 Get submissions
+    // Check if match is already COMPLETED (Prevent double update)
+    if (fixture.status === 'COMPLETED') {
+      await client.query("ROLLBACK");
+      return { success: false, message: "This match has already been verified" };
+    }
+
+    // Get submissions
     const submissionsRes = await client.query(
       `SELECT * FROM match_submissions WHERE fixture_id = $1`,
       [fixture_id]
     );
 
     if (submissionsRes.rows.length < 2) {
+      if (decision === "REJECTED") {
+        const submittedUsers = submissionsRes.rows.map((r: any) => r.submitted_by);
+        const players = [fixture.player1_id, fixture.player2_id];
+        const missingUsers = players.filter((p) => !submittedUsers.includes(p));
+        
+        // Deduct 10 CP for missing submission
+        for (const missingUser of missingUsers) {
+          await client.query(
+            `UPDATE league_players SET courtesy_points = GREATEST(courtesy_points - 10, 0) WHERE league_id = $1 AND user_id = $2`,
+            [fixture.league_id, missingUser]
+          );
+        }
+        
+        await client.query(
+          `INSERT INTO league_results (fixture_id, player1_score, player2_score, verified, verified_by, verified_at, rejection_reason)
+           VALUES ($1, 0, 0, false, $2, NOW(), 'REJECTED due to missing submissions - 10 CP deducted')
+           ON CONFLICT (fixture_id) DO UPDATE SET verified = false, verified_by = EXCLUDED.verified_by, verified_at = NOW(), rejection_reason = EXCLUDED.rejection_reason`,
+          [fixture_id, admin_id]
+        );
+        
+        await client.query(
+          `UPDATE league_fixtures SET status = 'COMPLETED' WHERE id = $1`,
+          [fixture_id]
+        );
+        
+        await client.query("COMMIT");
+        return { success: true, message: "Match rejected due to missing submissions. Penalties applied." };
+      }
+
       await client.query("ROLLBACK");
       return { success: false, message: "Both players have not submitted" };
     }
-    const isMatch = submissionsRes.rows[0].player1_score === submissionsRes.rows[1].player1_score && submissionsRes.rows[0].player2_score === submissionsRes.rows[1].player2_score;
-
-    if (!isMatch) {
-      await client.query("ROLLBACK");
-      return { success: false, message: "Scores do not match" };
-    }
-
-    const [s1, s2] = submissionsRes.rows;
 
     if (decision === "REJECTED") {
       await client.query(
-        `UPDATE league_results
-         SET verified = false, rejection_reason = $1
-         WHERE fixture_id = $2`,
-        [rejection_reason || "Rejected by admin", fixture_id]
+        `INSERT INTO league_results (fixture_id, player1_score, player2_score, verified, verified_by, verified_at, rejection_reason)
+         VALUES ($1, 0, 0, false, $2, NOW(), $3)
+         ON CONFLICT (fixture_id) DO UPDATE SET verified = false, verified_by = EXCLUDED.verified_by, verified_at = NOW(), rejection_reason = EXCLUDED.rejection_reason`,
+        [fixture_id, admin_id, rejection_reason || "Rejected by admin"]
       );
 
-      await client.query("ROLLBACK");
-      return { success: false, message: "Result rejected" };
+      // Deduct 15 CP for admin rejection
+      await client.query(
+        `UPDATE league_players SET courtesy_points = GREATEST(courtesy_points - 15, 0) WHERE league_id = $1 AND user_id IN ($2, $3)`,
+        [fixture.league_id, fixture.player1_id, fixture.player2_id]
+      );
+
+      await client.query("COMMIT");
+      return { success: true, message: "Result rejected. -15 CP applied to players." };
     }
+
+    const isMatch = submissionsRes.rows[0].player1_score === submissionsRes.rows[1].player1_score && submissionsRes.rows[0].player2_score === submissionsRes.rows[1].player2_score;
+
+    if (!isMatch) {
+      // Mismatch submissions -> -5 CP
+      await client.query(
+        `UPDATE league_players SET courtesy_points = GREATEST(courtesy_points - 5, 0) WHERE league_id = $1 AND user_id IN ($2, $3)`,
+        [fixture.league_id, fixture.player1_id, fixture.player2_id]
+      );
+      await client.query(
+        `UPDATE league_fixtures SET status = 'AWAITING_OPPONENT' WHERE id = $1`,
+        [fixture_id]
+      );
+      await client.query("COMMIT");
+      return { success: false, message: "Scores do not match. -5 CP deducted from both players." };
+    }
+
+    const [s1] = submissionsRes.rows;
 
     // both score matches
     const score1 = parseInt(s1.player1_score, 10);
     const score2 = parseInt(s1.player2_score, 10);
+
+    // Fetch players current stats to calculate Opponent Strength
+    const playersRes = await client.query(
+      `SELECT user_id, points FROM league_players WHERE league_id = $1 AND user_id IN ($2, $3)`,
+      [fixture.league_id, fixture.player1_id, fixture.player2_id]
+    );
+
+    let p1_points = 0;
+    let p2_points = 0;
+    
+    playersRes.rows.forEach((p: any) => {
+      if (p.user_id === fixture.player1_id) p1_points = parseInt(p.points, 10) || 0;
+      if (p.user_id === fixture.player2_id) p2_points = parseInt(p.points, 10) || 0;
+    });
+
+    const p1_opp_strength = Math.floor(p2_points / 10);
+    const p2_opp_strength = Math.floor(p1_points / 10);
+
+    let p1_rp = 0;
+    let p2_rp = 0;
+
+    if (score1 > score2) {
+      p1_rp = 10 + p1_opp_strength;
+      p2_rp = 1 + p2_opp_strength;
+    } else if (score1 === score2) {
+      p1_rp = 5 + p1_opp_strength;
+      p2_rp = 5 + p2_opp_strength;
+    } else {
+      p1_rp = 1 + p1_opp_strength;
+      p2_rp = 10 + p2_opp_strength;
+    }
 
     // Insert final result
     await client.query(
@@ -175,54 +257,49 @@ export const verifyMatchResult = async (
       `,
       [fixture_id, score1, score2, admin_id]
     );
-    const resultRes = await client.query(
-      `SELECT verified FROM league_results WHERE fixture_id = $1`,
-      [fixture_id]
-    );
-
-    if (resultRes.rows.length && resultRes.rows[0].verified) {
-      await client.query("ROLLBACK");
-      return { success: false, message: "This match has already been verified" };
-    }
 
     // Update standings (player 1)
     await client.query(
       `UPDATE league_players
        SET 
-         matches_played = matches_played + 1,
-         wins = wins + CASE WHEN $1::int > $2::int THEN 1 ELSE 0 END,
-         draws = draws + CASE WHEN $1::int = $2::int THEN 1 ELSE 0 END,
-         losses = losses + CASE WHEN $1::int < $2::int THEN 1 ELSE 0 END,
+         matches_played = matches_played + 1::int,
+         wins = wins + (CASE WHEN $1::int > $2::int THEN 1 ELSE 0 END)::int,
+         draws = draws + (CASE WHEN $1::int = $2::int THEN 1 ELSE 0 END)::int,
+         losses = losses + (CASE WHEN $1::int < $2::int THEN 1 ELSE 0 END)::int,
          goals_for = goals_for + $1::int,
          goals_against = goals_against + $2::int,
-         points = points + 
+         points = points + (
            CASE 
              WHEN $1::int > $2::int THEN 3
              WHEN $1::int = $2::int THEN 1
              ELSE 0
            END
-       WHERE user_id = $3 AND league_id = $4`,
-      [score1, score2, fixture.player1_id, fixture.league_id]
+         )::int,
+         ranked_points = ranked_points + $3::int
+       WHERE user_id = $4 AND league_id = $5`,
+      [score1, score2, p1_rp, fixture.player1_id, fixture.league_id]
     );
 
     // Update standings (player 2)
     await client.query(
       `UPDATE league_players
        SET 
-         matches_played = matches_played + 1,
-         wins = wins + CASE WHEN $2::int > $1::int THEN 1 ELSE 0 END,
-         draws = draws + CASE WHEN $1::int = $2::int THEN 1 ELSE 0 END,
-         losses = losses + CASE WHEN $2::int < $1::int THEN 1 ELSE 0 END,
+         matches_played = matches_played + 1::int,
+         wins = wins + (CASE WHEN $2::int > $1::int THEN 1 ELSE 0 END)::int,
+         draws = draws + (CASE WHEN $1::int = $2::int THEN 1 ELSE 0 END)::int,
+         losses = losses + (CASE WHEN $2::int < $1::int THEN 1 ELSE 0 END)::int,
          goals_for = goals_for + $2::int,
          goals_against = goals_against + $1::int,
-         points = points + 
+         points = points + (
            CASE 
              WHEN $2::int > $1::int THEN 3
              WHEN $1::int = $2::int THEN 1
              ELSE 0
            END
-       WHERE user_id = $3 AND league_id = $4`,
-      [score1, score2, fixture.player2_id, fixture.league_id]
+         )::int,
+         ranked_points = ranked_points + $3::int
+       WHERE user_id = $4 AND league_id = $5`,
+      [score1, score2, p2_rp, fixture.player2_id, fixture.league_id]
     );
 
     //  Mark fixture completed
@@ -278,6 +355,8 @@ export const getResultsWithLeaderboard = async (
         lp1.goals_against AS player1_goals_against,
         (lp1.goals_for - lp1.goals_against) AS player1_goal_diff,
         lp1.points AS player1_points,
+        lp1.ranked_points AS player1_ranked_points,
+        lp1.courtesy_points AS player1_courtesy_points,
 
         -- Player 2 info
         u2.username AS player2_name,
@@ -288,7 +367,9 @@ export const getResultsWithLeaderboard = async (
         lp2.goals_for AS player2_goals_for,
         lp2.goals_against AS player2_goals_against,
         (lp2.goals_for - lp2.goals_against) AS player2_goal_diff,
-        lp2.points AS player2_points
+        lp2.points AS player2_points,
+        lp2.ranked_points AS player2_ranked_points,
+        lp2.courtesy_points AS player2_courtesy_points
 
       FROM league_results lr
       JOIN league_fixtures f ON lr.fixture_id = f.id
@@ -303,8 +384,8 @@ export const getResultsWithLeaderboard = async (
 
     const params: any[] = [];
 
-    // 🔹 Role-based filter
-    if (role === "USER") {
+    // Role-based filter
+    if (String(role).toUpperCase() === "USER") {
       query += ` WHERE f.player1_id = $1 OR f.player2_id = $1`;
       params.push(user_id);
     }

@@ -65,6 +65,7 @@ export interface Leagues {
   start_date: Date,
   end_date: Date,
   max_players?: number,
+  requires_invite?: boolean,
   created_at?: Date,
   updated_at?: Date
 }
@@ -81,6 +82,19 @@ export interface LeaguePlayers {
   goals_against: number,
   points: number,
   joined_at: Date,
+  created_at?: Date,
+  updated_at?: Date
+}
+
+export interface InvitationCode {
+  id?: string,
+  code: string,
+  league_id: string,
+  created_by: string,
+  max_uses: number,
+  used_count: number,
+  is_active: boolean,
+  expires_at: Date,
   created_at?: Date,
   updated_at?: Date
 }

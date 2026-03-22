@@ -10,7 +10,7 @@ export const submitResultController = async (req: Request, res: Response) => {
       Object.values(filesInfo).flat().forEach(file => {
         if (fs.existsSync(file.path)) fs.unlinkSync(file.path);
       });
-    }
+    } 
   };
 
   try {

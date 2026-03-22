@@ -213,15 +213,17 @@ CREATE TABLE payments (
 CREATE TABLE invitation_codes (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   code VARCHAR(50) UNIQUE NOT NULL,
+  league_id UUID REFERENCES leagues(id) ON DELETE CASCADE,
   created_by UUID REFERENCES users(id),
-  usage_limit INT DEFAULT 1,
+  max_uses INT DEFAULT 1,
   used_count INT DEFAULT 0,
   is_active BOOLEAN DEFAULT TRUE,
+  expires_at TIMESTAMP,
   created_at TIMESTAMP DEFAULT NOW()
 );
 ```
 
-**Purpose:** Invite-based registration control.
+**Purpose:** Invite-based registration control for specific leagues.
 
 ---
 
@@ -302,6 +304,7 @@ CREATE TABLE leagues (
     year INT,
     max_players INT DEFAULT 16,
     status VARCHAR(50) DEFAULT 'REGISTRATION_OPEN',
+    requires_invite BOOLEAN DEFAULT FALSE,
     start_date TIMESTAMP,
     end_date TIMESTAMP,
     created_at TIMESTAMP DEFAULT NOW()
@@ -323,7 +326,8 @@ CREATE TABLE league_players (
     goals_against INT DEFAULT 0,
 
     points INT DEFAULT 0,
-
+    ranked_points INT DEFAULT 0,
+    courtesy_points INT DEFAULT 100,
     joined_at TIMESTAMP DEFAULT NOW(),
 
     UNIQUE (league_id, user_id)

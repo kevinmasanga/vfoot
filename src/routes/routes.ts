@@ -17,6 +17,7 @@ import { controlCreateTournament, controlGetAllTournaments, controlGetTournament
 import { createLeagueController, getAllLeagues, updateLeagueController, getLeagueByIdController, deleteLeagueController, joinLeagueController } from "../controller/controlLeagues";
 import { getLeagueFixturesController, scheduleFixtureController } from "../controller/controlFixtures";
 import { submitResultController, verifyResultController, getResultsController } from "../controller/result.controller";
+import { createInvitationCodeController, updateInvitationCodeController, deleteInvitationCodeController, getInvitationCodeController, getInvitationCodeByCodeController } from "../controller/invitation.controller";
 import upload  from "../middleware/upload";
 export const router = express.Router();
 
@@ -92,3 +93,10 @@ router.post('/leagues/fixtures/result',
 
 router.post('/leagues/fixtures/result/verify', verifyRoles('SUPER_ADMIN', 'ADMIN'), verifyResultController);
 router.post('/leagues/fixtures/result/get', verifyRoles('SUPER_ADMIN', 'ADMIN', 'USER'), getResultsController);
+
+//invitation codes
+router.post('/invitation-codes', verifyRoles('SUPER_ADMIN', 'ADMIN'), createInvitationCodeController);
+router.put('/invitation-codes/:id', verifyRoles('SUPER_ADMIN', 'ADMIN'), updateInvitationCodeController);
+router.delete('/invitation-codes/:id', verifyRoles('SUPER_ADMIN', 'ADMIN'), deleteInvitationCodeController);
+router.get('/invitation-codes/:id', verifyRoles('SUPER_ADMIN', 'ADMIN'), getInvitationCodeController);
+router.get('/invitation-codes/code/:code', verifyRoles('SUPER_ADMIN', 'ADMIN'), getInvitationCodeByCodeController);

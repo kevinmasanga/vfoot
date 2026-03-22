@@ -5,9 +5,9 @@ import { joinLeague } from "../modules/leagues/joinLeague";
 
 export const createLeagueController = async (req: Request, res: Response) => {
     try {
-        const { title, campus_id, category, season, year, status, start_date, end_date, max_players } = req.body;
+        const { title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite } = req.body;
 
-        const league = await createLeague({ title, campus_id, category, season, year, status, start_date, end_date, max_players });
+        const league = await createLeague({ title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite });
 
         if (!league.success) {
             return res.status(400).json(league);
@@ -51,9 +51,9 @@ export const getAllLeagues = async (req: Request, res: Response) => {
 export const updateLeagueController = async (req: Request, res: Response) => {
     try {
         const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-        const { title, campus_id, category, season, year, status, start_date, end_date, max_players } = req.body;
+        const { title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite } = req.body;
 
-        const league = await updateLeague({ id, title, campus_id, category, season, year, status, start_date, end_date, max_players });
+        const league = await updateLeague({ id, title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite });
 
         if (!league.success) {
             return res.status(400).json(league);
@@ -100,7 +100,7 @@ export const deleteLeagueController = async (req: Request, res: Response) => {
 export const joinLeagueController = async (req: Request, res: Response) => {
     try {
         const user_id = req.user?.id;
-        const { league_id } = req.body;
+        const { league_id, invitation_code } = req.body;
 
         if(!league_id){
             return res.status(400).json({
@@ -110,7 +110,7 @@ export const joinLeagueController = async (req: Request, res: Response) => {
         }
 
         if(user_id) {
-            const league = await joinLeague(user_id, league_id);
+            const league = await joinLeague(user_id, league_id, invitation_code);
 
             if (!league.success) {
                 return res.status(400).json(league);

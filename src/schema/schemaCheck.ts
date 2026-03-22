@@ -104,6 +104,7 @@ export const leaguesSchema = z.object({
   start_date: z.string().refine(val => !isNaN(Date.parse(val)), {
     message: "Invalid date format"
   }).transform(val => new Date(val)).optional(),
+  requires_invite: z.boolean().optional(),
   end_date: z.string().refine(val => !isNaN(Date.parse(val)), {
     message: "Invalid date format"
   }).transform(val => new Date(val)).optional(),
@@ -123,6 +124,20 @@ export const leaguePlayersSchema = z.object({
   goals_against: z.number().int().min(0),
   points: z.number().int().min(0),
   joined_at: z.date(),
+  created_at: z.date().optional(),
+  updated_at: z.date().optional()
+})
+
+export const invitationCodeSchema = z.object({
+  id: z.string().uuid().optional(),
+  code: z.string().min(3),
+  league_id: z.string().uuid(),
+  created_by: z.string().uuid().optional(),
+  max_uses: z.number().int().positive().optional(),
+  used_count: z.number().int().min(0).optional(),
+  expires_at: z.string().refine(val => !isNaN(Date.parse(val)), {
+    message: "Invalid date format"
+  }).transform(val => new Date(val)).optional(),
   created_at: z.date().optional(),
   updated_at: z.date().optional()
 })
