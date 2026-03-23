@@ -5,4 +5,4 @@ logs
 node_modules/
 algorithim.md
 uploads
-database/update_schema.sql
+dist
