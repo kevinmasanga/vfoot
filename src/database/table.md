@@ -307,12 +307,16 @@ CREATE TABLE tournament_matches (
 
     round INT, -- 1 = quarter, 2 = semi, 3 = final
 
+    player1_score INT,
+    player2_score INT,
+
     winner_id UUID REFERENCES users(id),
 
     status VARCHAR(50) DEFAULT 'PENDING',
 
     created_at TIMESTAMP DEFAULT NOW()
 );
+
 
 ```
 

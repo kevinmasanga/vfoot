@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { submitResult, verifyMatchResult, getResultsWithLeaderboard, submitTournamentResult, verifyTournamentResult } from "../modules/leagues/result.submission";
+import { submitResult, verifyMatchResult, getResultsWithLeaderboard, submitTournamentResult, verifyTournamentResult } from "../modules/leagues/resultSubmission";
 import { cloudinaryConfig } from "../config/cloudinary";
 import fs from 'fs';
 

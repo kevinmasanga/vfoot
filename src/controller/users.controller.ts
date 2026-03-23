@@ -33,6 +33,7 @@ export const getAllUsers = async (req: Request, res: Response) => {
                 total,
                 page,
                 limit,
+                // offset,
                 totalPages: Math.ceil(total / limit)
             }
         });

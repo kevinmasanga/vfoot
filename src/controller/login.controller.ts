@@ -46,7 +46,7 @@ export const LoginUser = async (req: Request, res: Response) => {
         const accessToken = jwt.sign(
             { userInfo: payload },
             process.env.SECRET_ACCESS_TOKEN as string,
-            { expiresIn: "1d" }
+            { expiresIn: "15m" }
         );
 
         const refreshToken = jwt.sign(

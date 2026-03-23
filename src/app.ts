@@ -4,7 +4,7 @@ import { router } from "./routes/routes";
 import { logger } from "./middleware/logEvents";
 import { logErrors } from "./middleware/errorLog";
 import cookieParser from "cookie-parser";
-import { controlCorsOption } from "./controller/controlCorsOption";
+import { controlCorsOption } from "./controller/corsOptions.controller";
 import cors from "cors";
 
 export const app = express();

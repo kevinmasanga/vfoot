@@ -112,6 +112,9 @@ export const activateMatchController = async (req: Request, res: Response) => {
 }
 
 export const getTournamentMatchesController = async (req: Request, res: Response) => {
+
+    // const user = req.user;
+    // console.log(user);
     try {
         const tournament_id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
         if(!tournament_id){

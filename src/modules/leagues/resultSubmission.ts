@@ -2,6 +2,7 @@ import { pool } from "../../database/connectDb";
 import {formatZodError} from "../../utils/formatZodError";
 import {tournamentResultSchema} from "../../schema/schemaCheck";
 import {tournamentResult} from "../../types/types";
+import { success } from "zod";
 
 
 export const submitResult = async (
@@ -481,13 +482,19 @@ export const verifyTournamentResult = async (
     );
 
     if (!matchRes.rows.length) {
-      throw new Error("Match not found");
+      return {
+        success: false,
+        message: "Match not found"
+      }
     }
 
     const match = matchRes.rows[0];
 
     if (match.status === "COMPLETED") {
-      throw new Error("Match already completed");
+       return{
+          success: false,
+          message: "Match already completed"
+        }
     }
 
     // Get submissions
@@ -495,9 +502,13 @@ export const verifyTournamentResult = async (
       `SELECT * FROM match_submissions WHERE match_id = $1`,
       [match_id]
     );
+    console.log(submissionsRes.rows)
 
     if (submissionsRes.rows.length < 2) {
-      throw new Error("Both players have not submitted results");
+       return{
+          success: false,
+          message: "Both players have not submitted yet"
+        }
     }
 
     const [s1, s2] = submissionsRes.rows;
@@ -511,7 +522,7 @@ export const verifyTournamentResult = async (
         [match_id]
       );
 
-      await client.query("COMMIT");
+      await client.query("COMMIT"); 
 
       return { success: false, message: rejection_reason || "Result rejected" };
     }
@@ -525,7 +536,10 @@ export const verifyTournamentResult = async (
 
     //  Ensure both submissions match
     if (p1_score !== p1_score_2 || p2_score !== p2_score_2) {
-      throw new Error("Score mismatch between players");
+      return{
+        success: false,
+        message: "Score mismatch between players"
+      }
     }
 
     //  Determine winner
@@ -539,7 +553,10 @@ export const verifyTournamentResult = async (
       winner_id = match.player2_id;
       loser_id = match.player1_id;
     } else {
-      throw new Error("Draws are not allowed in knockout tournaments");
+      return{
+          success: false,
+          message: "Draws are not allowed in knockout stage"
+        }
     }
 
     //  Update match

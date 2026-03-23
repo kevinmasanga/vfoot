@@ -7,17 +7,19 @@ import {
     registerAdminController,
     getUserById,
     deleteUser
-} from "../controller/controlUsers";
-import { triggerStkPush, mpesaCallback } from "../controller/controlMpesa";
-import { LoginUser } from "../controller/controlLogin";
-import { controlReviewKyc } from "../controller/controlReviewKyc";
-import { getCounties,getCountyByCode  } from "../controller/controlCounties";
-import { getCampuses, getCampusById, addCampus, updateCampus, deleteCampus } from "../controller/controlCampuses";
-import { createTournamentController, getAllTournamentsController, getTournamentByIdController, updateTournamentController, deleteTournamentController ,setupLeagueTournamentController, activateMatchController, getTournamentMatchesController} from "../controller/controlTournament";
-import { createLeagueController, getAllLeagues, updateLeagueController, getLeagueByIdController, deleteLeagueController, joinLeagueController, getTop16PlayersController } from "../controller/controlLeagues";
-import { getLeagueFixturesController, scheduleFixtureController } from "../controller/controlFixtures";
+} from "../controller/users.controller";
+import { triggerStkPush, mpesaCallback } from "../controller/mpesa.controller";
+import { LoginUser } from "../controller/login.controller";
+import { controlReviewKyc } from "../controller/kycReviews.controller";
+import { getCounties,getCountyByCode  } from "../controller/counties.controller";
+import { getCampuses, getCampusById, addCampus, updateCampus, deleteCampus } from "../controller/campuses.controller";
+import { createTournamentController, getAllTournamentsController, getTournamentByIdController, updateTournamentController, deleteTournamentController ,setupLeagueTournamentController, activateMatchController, getTournamentMatchesController} from "../controller/tournament.controller";
+import { createLeagueController, getAllLeagues, updateLeagueController, getLeagueByIdController, deleteLeagueController, joinLeagueController, getTop16PlayersController } from "../controller/leagues.controller";
+import { getLeagueFixturesController, scheduleFixtureController } from "../controller/fixtures.controller";
 import { submitResultController, verifyResultController, getResultsController, submitTournamentResults , verifyTournamentResultController} from "../controller/result.controller";
 import { createInvitationCodeController, updateInvitationCodeController, deleteInvitationCodeController, getInvitationCodeController, getInvitationCodeByCodeController } from "../controller/invitation.controller";
+import { refreshTokenController } from "../controller/refreshToken.controller";
+import { logoutController } from "../controller/logout.controller";
 import upload  from "../middleware/upload";
 export const router = express.Router();
 
@@ -25,6 +27,8 @@ export const router = express.Router();
 //unprotected routes
 router.post('/auth/login/user', LoginUser);
 router.post('/auth/google', googleAuthController);
+router.get('/auth/refresh', refreshTokenController);
+router.post('/auth/logout', logoutController);
 router.post('/mpesa/callback', mpesaCallback);
 
 

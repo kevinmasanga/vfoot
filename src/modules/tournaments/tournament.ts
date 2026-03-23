@@ -361,5 +361,4 @@ export const getTournamentMatches = async (tournament_id: string): Promise<{ suc
     }
 }
 
-//submitting tournament match result
 
