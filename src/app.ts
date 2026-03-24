@@ -1,10 +1,10 @@
 import express, { Request, Response } from "express";
 import path from "path";
-import { router } from "./routes/routes";
-import { logger } from "./middleware/logEvents";
-import { logErrors } from "./middleware/errorLog";
+import { router } from "./routes/index";
+import { logger } from "./middlewares/logEvents";
+import { logErrors } from "./middlewares/errorLog";
 import cookieParser from "cookie-parser";
-import { controlCorsOption } from "./controller/corsOptions.controller";
+import { controlCorsOption } from "./controllers/corsOptions.controller";
 import cors from "cors";
 
 export const app = express();
