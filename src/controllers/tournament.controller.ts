@@ -6,7 +6,8 @@ import {
     getTournamentMatches,
     getAllTournaments,
     getTournamentById,
-    deleteTournament
+    deleteTournament,
+    advanceToNextRound
 } from "../services/tournament.service";
 import { Request, Response } from "express";
 
@@ -129,5 +130,21 @@ export const getTournamentMatchesController = async (req: Request, res: Response
         return res.status(200).json({ success: true, message: tournament.message, data: tournament.data });
     } catch (error) {
         return res.status(500).json({ success: false, message: "Failed to get tournament matches" });
+    }
+}
+
+export const advanceToNextRoundController = async (req: Request, res: Response) => {
+    try {
+        const { tournament_id, current_round } = req.body;
+        if(!tournament_id || !current_round){
+            return res.status(400).json({ success: false, message: "Tournament id and current round are required" });
+        }
+        const tournament = await advanceToNextRound(tournament_id, current_round);
+        if (!tournament.success) {
+            return res.status(400).json({ success: false, message: tournament.message });
+        }
+        return res.status(200).json({ success: true, message: tournament.message });
+    } catch (error: any) {
+        return res.status(500).json({ success: false, message: error.message });
     }
 }

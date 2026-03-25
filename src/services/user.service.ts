@@ -23,6 +23,10 @@ export const registerUser = async (input: User, isAdminRequest = false) => {
 
   let { username, email, phone, password, role, secret_code } = parsed.data;
 
+  if(!username || !email || !phone || !password) {
+    return { success: false, message: "Email, username, phone and password are required" };
+  }
+
   try {
     // Check if user exists
     const existingUser = await pool.query(

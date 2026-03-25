@@ -153,6 +153,11 @@ export const submitTournamentResults = async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, message: "Match ID is required" });
     }
 
+    if (player1_score == null || player2_score == null) {
+      cleanup();
+      return res.status(400).json({ success: false, message: "Scores are required" });
+    }
+
     const files = req.files as { [fieldname: string]: Express.Multer.File[] };
     if (!files || !files['screenshot_url'] || files['screenshot_url'].length === 0) {
       cleanup();
@@ -188,6 +193,7 @@ export const verifyTournamentResultController = async (req: Request, res: Respon
   try {
     const admin_id = req.user?.id;
     const { match_id, decision, rejection_reason } = req.body;
+    // console.log(req.user)
     
     if (!admin_id) {
       return res.status(401).json({ success: false, message: "Unauthorized" });

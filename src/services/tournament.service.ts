@@ -373,6 +373,117 @@ export const getAllTournaments = async () => {
     }
 }
 
+
+export const advanceToNextRound = async (
+  tournament_id: string,
+  current_round: number
+) => {
+  if(!tournament_id || !current_round) {
+    return { success: false, message: "Tournament ID and current round are required" };
+  }
+
+  const client = await pool.connect();
+  
+  try {
+    await client.query("BEGIN");
+
+    // Check if all matches in current round are completed
+    const pendingRes = await client.query(
+      `SELECT COUNT(*) FROM tournament_matches
+       WHERE tournament_id = $1 
+       AND round = $2 
+       AND status != 'COMPLETED'`,
+      [tournament_id, current_round]
+    );
+    
+
+    if (parseInt(pendingRes.rows[0].count, 10) > 0) {
+      throw new Error("Not all matches are completed yet");
+    }
+
+    // Get winners
+    const winnersRes = await client.query(
+      `SELECT winner_id
+       FROM tournament_matches
+       WHERE tournament_id = $1 AND round = $2
+       ORDER BY id ASC`,
+      [tournament_id, current_round]
+    );
+
+    const winners = winnersRes.rows.map(r => r.winner_id);
+   
+
+    if (winners.length < 2) {
+      throw new Error("Not enough winners to proceed");
+    }
+
+    //  Check if tournament is finished
+    if (winners.length === 1) {
+      await client.query(
+        `UPDATE tournaments 
+         SET status = 'COMPLETED' 
+         WHERE id = $1`,
+        [tournament_id]
+      );
+
+      await client.query("COMMIT");
+
+      return {
+        success: true,
+        message: "Tournament completed",
+        winner: winners[0]
+      };
+    }
+
+    //  Generate next round matches
+    const nextRound = current_round + 1;
+
+    // prevent duplicate generation
+    const existing = await client.query(
+      `SELECT COUNT(*) FROM tournament_matches 
+       WHERE tournament_id = $1 AND round = $2`,
+      [tournament_id, nextRound]
+    );
+
+    if (parseInt(existing.rows[0].count, 10) > 0) {
+      throw new Error("Next round already generated");
+    }
+
+    // pair winners
+    for (let i = 0; i < winners.length; i += 2) {
+      const p1 = winners[i];
+      const p2 = winners[i + 1];
+
+      if (!p2) {
+        throw new Error("Invalid bracket (odd number of winners)");
+      }
+
+      await client.query(
+        `INSERT INTO tournament_matches 
+         (tournament_id, player1_id, player2_id, round, status)
+         VALUES ($1, $2, $3, $4, 'PENDING')`,
+        [tournament_id, p1, p2, nextRound]
+      );
+    }
+
+    await client.query("COMMIT");
+
+    return {
+      success: true,
+      message: `Round ${nextRound} matches generated successfully`
+    };
+
+  } catch (error: any) {
+    await client.query("ROLLBACK");
+
+    return {
+      success: false,
+      message: error.message
+    };
+  } finally {
+    client.release();
+  }
+};
 export const getTournamentById = async (id: string) => {
     const client = await pool.connect();
     try {

@@ -13,6 +13,13 @@ export const createLeagueController = async (req: Request, res: Response) => {
     try {
         const { title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite } = req.body;
 
+        if(!title || !campus_id || !category || !season || !year || !status || !start_date || !end_date || !max_players || !requires_invite) {
+            return res.status(400).json({
+                success: false,
+                message: "All fields are required"
+            });
+        }
+
         const league = await createLeague({ title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite });
 
         if (!league.success) {

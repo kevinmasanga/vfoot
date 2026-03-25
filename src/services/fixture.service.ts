@@ -1,6 +1,9 @@
 import { pool } from "../database/connectDb";
 
 export const generateLeagueFixtures = async (league_id: string) => {
+  if(!league_id) {
+    return { success: false, message: "League ID is required" };
+  }
   const client = await pool.connect();
 
   try {
