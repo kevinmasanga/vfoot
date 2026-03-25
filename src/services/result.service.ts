@@ -516,7 +516,7 @@ export const verifyTournamentResult = async (
     // Handle rejection
     if (decision === "REJECTED") {
       await client.query(
-        `UPDATE tournament_matches
+        `UPDATE tournament_matches 
          SET status = 'REJECTED'
          WHERE id = $1`,
         [match_id]
