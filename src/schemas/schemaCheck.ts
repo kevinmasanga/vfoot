@@ -121,6 +121,7 @@ export const tournamentPlayersSchema = z.object({
 export const leaguesSchema = z.object({
   id: z.string().uuid().optional(),
   title: z.string().optional(),
+  type: z.enum(["CAMPUS", "NATIONAL"]).optional(),
   campus_id: z.string().uuid().optional(),
   category: z.enum(["year 1", "year 2", "year 3", "year 4", "z league"]).optional(),
   season: z.number().int().positive().optional(),

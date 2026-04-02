@@ -6,7 +6,8 @@ import {
     controlStepTwo, controlStepThree,
     registerAdminController,
     getUserByIdController,
-    deleteUserController
+    deleteUserController,
+    saveFcmTokenController
 } from "../controllers/users.controller";
 import upload from "../middlewares/upload";
 
@@ -33,5 +34,7 @@ router.post("/step2",
     ]),
     verifyRoles('USER'), controlStepTwo);
 router.post('/step3', verifyRoles('USER'), controlStepThree);
+
+router.post('/save-fcm-token', verifyRoles('USER'), saveFcmTokenController);
 
 export default router;

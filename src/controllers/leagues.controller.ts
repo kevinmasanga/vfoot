@@ -11,16 +11,9 @@ import {
 
 export const createLeagueController = async (req: Request, res: Response) => {
     try {
-        const { title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite } = req.body;
+        const { title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite, type } = req.body;
 
-        if(!title || !campus_id || !category || !season || !year || !status || !start_date || !end_date || !max_players || !requires_invite) {
-            return res.status(400).json({
-                success: false,
-                message: "All fields are required"
-            });
-        }
-
-        const league = await createLeague({ title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite });
+        const league = await createLeague({ title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite, type });
 
         if (!league.success) {
             return res.status(400).json(league);
@@ -55,9 +48,9 @@ export const getAllLeaguesController = async (req: Request, res: Response) => {
 export const updateLeagueController = async (req: Request, res: Response) => {
     try {
         const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-        const { title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite } = req.body;
+        const { title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite, type } = req.body;
 
-        const league = await updateLeague({ id, title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite });
+        const league = await updateLeague({ id, title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite , type});
 
         if (!league.success) {
             return res.status(400).json(league);

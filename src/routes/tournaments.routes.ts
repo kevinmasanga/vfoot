@@ -5,7 +5,8 @@ import {
     getTournamentByIdController, updateTournamentController,
     deleteTournamentController, setupLeagueTournamentController,
     activateMatchController, getTournamentMatchesController,
-    advanceToNextRoundController
+    advanceToNextRoundController,
+    rewardTournamentWinnerController
 } from "../controllers/tournament.controller";
 import { submitTournamentResults, verifyTournamentResultController } from "../controllers/result.controller";
 import upload from "../middlewares/upload";
@@ -27,5 +28,6 @@ router.post('/matches/result',
     verifyRoles('SUPER_ADMIN', 'ADMIN', 'USER'), submitTournamentResults);
 router.post('/matches/result/verify', verifyRoles('SUPER_ADMIN', 'ADMIN'), verifyTournamentResultController);
 router.post('/advance-to-next-round', verifyRoles('SUPER_ADMIN', 'ADMIN'), advanceToNextRoundController);
+router.post('/reward-winner', verifyRoles('SUPER_ADMIN', 'ADMIN'), rewardTournamentWinnerController);
 
 export default router;

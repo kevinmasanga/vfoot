@@ -7,6 +7,7 @@ import leagueRoutes from "./leagues.routes";
 import campusRoutes from "./campuses.routes";
 import mpesaRoutes from "./mpesa.routes";
 import invitationRoutes from "./invitations.routes";
+import notificationRoutes from "./notifications.routes";
 import kycRoutes from "./kyc.routes";
 
 const router = Router();
@@ -28,5 +29,8 @@ router.use('/invitation-codes', invitationRoutes);
 
 // Counties and campuses routes (mounted at root for /counties and /campuses)
 router.use(campusRoutes);
+
+// Notifications routes
+router.use('/notifications', notificationRoutes);
 
 export { router };

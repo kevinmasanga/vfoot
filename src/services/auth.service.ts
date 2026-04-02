@@ -6,7 +6,7 @@ import bcrypt from "bcrypt";
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
-export const googleAuth = async (idToken: string) => {
+export const googleAuth = async (idToken: string, fcm_token?: string) => {
   try {
     const ticket = await client.verifyIdToken({
       idToken,
@@ -63,7 +63,10 @@ export const googleAuth = async (idToken: string) => {
     const accessToken = jwt.sign({ userInfo: payload }, process.env.SECRET_ACCESS_TOKEN!, { expiresIn: "15m" });
     const refreshToken = jwt.sign({ userInfo: payload }, process.env.SECRET_REFRESH_TOKEN!, { expiresIn: "7d" });
 
-    await pool.query(`UPDATE users SET refresh_token = $1 WHERE id = $2`, [refreshToken, user.id]);
+    await pool.query(
+      `UPDATE users SET refresh_token = $1, fcm_token = COALESCE($2, fcm_token) WHERE id = $3`, 
+      [refreshToken, fcm_token || null, user.id]
+    );
 
     return {
       success: true,
@@ -77,7 +80,7 @@ export const googleAuth = async (idToken: string) => {
 };
 
 export const localLogin = async (input: LoginPayload) => {
-    const { email, password } = input;
+    const { email, password , fcm_token} = input;
     try {
         const userRes = await pool.query(`SELECT * FROM users WHERE email = $1`, [email]);
         if (userRes.rows.length === 0) return { success: false, message: "Invalid credentials" };
@@ -90,7 +93,10 @@ export const localLogin = async (input: LoginPayload) => {
         const accessToken = jwt.sign({ userInfo: payload }, process.env.SECRET_ACCESS_TOKEN!, { expiresIn: "15m" });
         const refreshToken = jwt.sign({ userInfo: payload }, process.env.SECRET_REFRESH_TOKEN!, { expiresIn: "7d" });
 
-        await pool.query(`UPDATE users SET refresh_token = $1 WHERE id = $2`, [refreshToken, user.id]);
+        await pool.query(
+            `UPDATE users SET refresh_token = $1, fcm_token = COALESCE($2, fcm_token) WHERE id = $3`,
+            [refreshToken, fcm_token || null, user.id]
+        );
 
         return { success: true, message: "Login successful", accessToken, refreshToken, user: { id: user.id, username: user.username, email: user.email, role: user.role, registration_status: user.registration_status } };
     } catch (error: any) {

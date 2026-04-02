@@ -3,7 +3,7 @@ import { Leagues } from "../types/types";
 import { leaguesSchema } from "../schemas/schemaCheck";
 import { formatZodError } from "../utils/formatZodError";
 import { generateLeagueFixtures } from "./fixture.service";
-
+import { notifyUser } from "./notification.service";
 
 export const createLeague = async (league: Leagues) => {
     const parsed = leaguesSchema.safeParse(league);
@@ -16,10 +16,80 @@ export const createLeague = async (league: Leagues) => {
         }
     }
 
-    const { title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite } = parsed.data;
+    const { title, type, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite } = parsed.data;
 
-    const query = `INSERT INTO leagues (title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`;
-    const values = [title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite];
+    if(!title || title.trim() === ""){
+      return {
+        success: false,
+        message: "Title is required"
+      }
+    }
+
+    if(!type){
+      return {
+        success: false,
+        message: "Type is required"
+      }
+    }
+
+    if(!category){
+      return {
+        success: false,
+        message: "Category is required"
+      }
+    }
+
+    if(season === undefined || season === null){
+      return {
+        success: false,
+        message: "Season is required"
+      }
+    }
+
+    if(year === undefined || year === null){
+      return {
+        success: false,
+        message: "Year is required"
+      }
+    }
+
+    if(!status){
+      return {
+        success: false,
+        message: "Status is required"
+      }
+    }
+
+    if(!start_date){
+      return {
+        success: false,
+        message: "Start date is required"
+      }
+    }
+
+    if(!end_date){
+      return {
+        success: false,
+        message: "End date is required"
+      }
+    }
+
+    if(max_players === undefined || max_players === null){
+      return {
+        success: false,
+        message: "Max players is required"
+      }
+    }
+
+    if(requires_invite === undefined || requires_invite === null){
+      return {
+        success: false,
+        message: "Requires invite is required"
+      }
+    }
+
+    const query = `INSERT INTO leagues (title, type, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`;
+    const values = [title, type, type === 'NATIONAL' ? null : campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite];
 
     const client = await pool.connect();
 
@@ -33,12 +103,20 @@ export const createLeague = async (league: Leagues) => {
             }
         }
 
-        //check if campus id is valid
-        const checkCampus = await client.query(`SELECT * FROM campuses WHERE id = $1`, [campus_id]);
-        if (checkCampus.rows.length === 0) {
-            return {
-                success: false,
-                message: "Invalid campus id"
+        //check if campus id is valid if type is CAMPUS
+        if (type === 'CAMPUS') {
+            if (!campus_id) {
+                return {
+                    success: false,
+                    message: "Campus ID is required for campus leagues"
+                }
+            }
+            const checkCampus = await client.query(`SELECT * FROM campuses WHERE id = $1`, [campus_id]);
+            if (checkCampus.rows.length === 0) {
+                return {
+                    success: false,
+                    message: "Invalid campus id"
+                }
             }
         }
         const result = await client.query(query, values);
@@ -82,7 +160,7 @@ export const updateLeague = async (input: Leagues) => {
         };
     }
 
-    const { id, title, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite } = parsed.data;
+    const { id, title, type, campus_id, category, season, year, status, start_date, end_date, max_players, requires_invite } = parsed.data;
 
     // check if league exists
     const checkLeague = await pool.query(`SELECT * FROM leagues WHERE id = $1`, [id]);
@@ -97,6 +175,11 @@ export const updateLeague = async (input: Leagues) => {
     if (title && title.trim() !== "") {
         fields.push(`title = $${index}`);
         values.push(title);
+        index++;
+    }
+    if (type) {
+        fields.push(`type = $${index}`);
+        values.push(type);
         index++;
     }
     if (campus_id && campus_id.trim() !== "") {
@@ -360,7 +443,7 @@ export const joinLeague = async (
       throw new Error("Complete registration first");
     }
 
-    if (profileRes.rows[0].campus_id !== league.campus_id) {
+    if (league.type === "CAMPUS" && profileRes.rows[0].campus_id !== league.campus_id) {
       throw new Error("You are not in the same campus");
     }
 
@@ -408,6 +491,16 @@ export const joinLeague = async (
         console.error("Fixture generation failed", err)
       );
 
+      notifyUser(user_id, {
+        title: "Joined League",
+        message: `You successfully joined ${league.title}. The league is now full and fixtures will be generated.`,
+        sender_id: "system",
+        data: {
+          league_id: league_id,
+          type: "LEAGUE_JOINED"
+        }
+      }).catch(e => console.error("Failed to notify user:", e));
+
       return {
         success: true,
         message: "Joined successfully. League is now full.",
@@ -415,6 +508,16 @@ export const joinLeague = async (
     }
 
     await client.query("COMMIT");
+
+    notifyUser(user_id, {
+      title: "Joined League",
+      message: `You successfully joined ${league.title}.`,
+      sender_id: "system",
+      data: {
+        league_id: league_id,
+        type: "LEAGUE_JOINED"
+      }
+    }).catch(e => console.error("Failed to notify user:", e));
 
     return { success: true, message: "Joined league successfully" };
 

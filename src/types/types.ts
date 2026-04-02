@@ -6,6 +6,7 @@ export interface Person {
   password_hash: string;
   role: "USER" | "ADMIN" | "SUPER_ADMIN";
   is_verified?: boolean;
+  fcm_token?: string;
   created_at?: Date;
   updated_at?: Date;
 }
@@ -31,7 +32,8 @@ export interface JwtPayload {
 
 export interface LoginPayload {
   email: string,
-  password: string
+  password: string,
+  fcm_token?: string
 }
 
 export interface personalDetails {
@@ -46,6 +48,7 @@ export interface Leagues {
   id?: string,
   title: string,
   campus_id: string,
+  type: 'CAMPUS' | 'NATIONAL',
   category: 'year 1' | 'year 2' | 'year 3' | 'year 4' | 'z league',
   season: number,
   year: number,

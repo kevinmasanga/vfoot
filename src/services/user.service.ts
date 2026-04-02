@@ -426,3 +426,28 @@ export const getUserKyc = async (user_id: string) => {
         return { success: false, message: error.message };
     }
 }
+
+export const saveFcmToken = async (userId: string, token: string) => {
+  try {
+   await pool.query(
+      `UPDATE users SET fcm_token = $1 WHERE id = $2`,
+      [token, userId]
+    );
+    return { success: true, message: "FCM token saved successfully" };
+  } catch (error: any) {
+    return { success: false, message: error.message };
+  }
+}
+
+export const getFcmTokenByUserId = async (userId: string) => {
+  try {
+    const result = await pool.query(
+      `SELECT fcm_token FROM users WHERE id = $1`,
+      [userId]
+    );
+    if (result.rows.length === 0) return { success: false, message: "User not found" };
+    return { success: true, token: result.rows[0].fcm_token };
+  } catch (error: any) {
+    return { success: false, message: error.message };
+  }
+}

@@ -1,13 +1,14 @@
 import { Request, Response } from "express";
 import { localLogin } from "../services/auth.service";
+import { saveFcmToken } from "../services/user.service";
 
 export const LoginUser = async (req: Request, res: Response) => {
-    const { email, password } = req.body;
+    const { email, password, fcm_token } = req.body;
     if (!email || !password) {
         return res.status(400).json({ success: false, message: "Email and password are required" });
     }
 
-    const result = await localLogin({ email, password });
+    const result = await localLogin({ email, password, fcm_token });
 
     if (!result.success) {
         return res.status(401).json(result);

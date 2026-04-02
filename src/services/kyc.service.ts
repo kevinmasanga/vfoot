@@ -1,7 +1,7 @@
 import { pool } from "../database/connectDb";
 import { z } from "zod";
 import { formatZodError } from "../utils/formatZodError";
-
+import { notifyUser } from "./notification.service";
 
 export const reviewKyc = async (
   input: { user_id: string; decision: "APPROVED" | "REJECTED"; rejection_reason?: string },
@@ -50,6 +50,14 @@ export const reviewKyc = async (
          WHERE id = $1`,
         [user_id]
       );
+
+      notifyUser(user_id, {
+        title: "KYC Approved",
+        message: "Your KYC submission has been approved. You can now proceed to the final step of registration.",
+        sender_id: "system",
+        data: { type: "KYC_REVIEW", status: decision }
+      }).catch((e: any) => console.error("KYC notification failed:", e));
+
     } else {
       await pool.query(
         `UPDATE users 
@@ -57,6 +65,13 @@ export const reviewKyc = async (
          WHERE id = $1`,
         [user_id]
       );
+
+      notifyUser(user_id, {
+        title: "KYC Rejected",
+        message: `Your KYC submission was rejected. Reason: ${rejection_reason || "Invalid documents."}`,
+        sender_id: "system",
+        data: { type: "KYC_REVIEW", status: decision }
+      }).catch((e: any) => console.error("KYC notification failed:", e));
     }
 
     return { success: true, message: `KYC ${decision}` };

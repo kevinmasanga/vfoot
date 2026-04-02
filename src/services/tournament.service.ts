@@ -2,7 +2,7 @@ import {pool} from "../database/connectDb";
 import {tournamentSchema, tournamentMatchesSchema, tournamentPlayersSchema} from "../schemas/schemaCheck";
 import {tournaments, tournamentMatches, tournamentPlayers} from "../types/types";
 import { formatZodError } from "../utils/formatZodError";
-
+import { notifyUser } from "./notification.service";
 
 export const createTournament = async (tournament: tournaments) => {
     const parsed = tournamentSchema.safeParse(tournament);
@@ -169,7 +169,7 @@ export const updateTournament = async (id: string, tournament: any) => {
 };
 
 
-
+//round 1 (16 players)
 export const setupLeagueTournament = async (tournament_id: string, league_id: string) => {
   const client = await pool.connect();
 
@@ -374,6 +374,10 @@ export const getAllTournaments = async () => {
 }
 
 
+//round 1 (16 players) - 8 matches
+//round 2 (8 players) - 4 matches
+//round 3 (4 players) - 2 matches
+//round 4 (2 players) - 1 match (winner)
 export const advanceToNextRound = async (
   tournament_id: string,
   current_round: number
@@ -515,4 +519,134 @@ export const deleteTournament = async (id: string) => {
     }
 }
 
+
+export const rewardTournamentWinner = async (
+  tournament_id: string,
+  national_league_id: string
+) => {
+  
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+
+   //check if tournament exists
+   const checkTournament = await client.query(
+    `
+    SELECT * FROM tournaments WHERE id = $1
+    `,
+    [tournament_id]
+   );
+
+   if(!checkTournament.rows.length) {
+    throw new Error("Tournament not found");
+   }
+   const tournament = checkTournament.rows[0];
+
+  //  if(tournament.status !== 'COMPLETED') {
+  //   throw new Error("Tournament is not completed");
+  //  }
+   //check if league exists
+   const checkLeague = await client.query(
+    `
+    SELECT * FROM leagues WHERE id = $1 AND type = 'NATIONAL'
+    `,
+    [national_league_id]
+   );
+
+   if(!checkLeague.rows.length) {
+    throw new Error("League not found");
+   }
+   const league = checkLeague.rows[0];
+
+    // Get tournament winner
+    const finalMatch = await client.query(
+      `
+      SELECT winner_id 
+      FROM tournament_matches
+      WHERE tournament_id = $1
+      ORDER BY round DESC
+      LIMIT 1
+      `,
+      [tournament_id]
+    );
+
+    if (!finalMatch.rows.length || !finalMatch.rows[0].winner_id) {
+      throw new Error("Tournament winner not found");
+    }
+
+    const winner_id = finalMatch.rows[0].winner_id;
+    //check if user has already been rewarded
+    const checkReward = await client.query(
+      `
+      SELECT * FROM wallets WHERE user_id = $1 AND tournament_id = $2
+      `,
+      [winner_id, tournament_id]
+    );
+
+    if(checkReward.rows.length) {
+      throw new Error("User has already been rewarded");
+    }
+
+    //  Reward wallet
+    await client.query(
+      `
+      INSERT INTO wallets (user_id, balance, is_activated, reason, tournament_id)
+      VALUES ($1, $2, true, 'Tournament winner reward', $3)
+      ON CONFLICT (user_id)
+      DO UPDATE SET balance = wallets.balance + $2::numeric
+      `,
+      [winner_id, 500, tournament_id]
+    );
+    //notify user
+    notifyUser(winner_id, {
+      title: "Tournament Winner Reward",
+      message: "You have been rewarded for winning the tournament. You have also been promoted to the national league.",
+      sender_id: "system",
+      data: {
+        tournament_id,
+        type: "TOURNAMENT_WINNER_REWARD"
+      }
+    }).catch((e: any) => console.error(e));
+
+    //  Add to national league
+    await client.query(
+      `
+      INSERT INTO league_players (league_id, user_id)
+      VALUES ($1, $2)
+      ON CONFLICT (league_id, user_id) DO NOTHING
+      `,
+      [national_league_id, winner_id]
+    );
+
+    //  Mark tournament completed
+    await client.query(
+      `
+      UPDATE tournaments
+      SET status = 'COMPLETED'
+      WHERE id = $1
+      `,
+      [tournament_id]
+    );
+
+    await client.query("COMMIT");
+
+    return {
+      success: true,
+      message: "Winner rewarded and promoted to national league",
+      data: { winner_id }
+    };
+
+  } catch (error: any) {
+    await client.query("ROLLBACK");
+
+    return {
+      success: false,
+      message: error.message
+    };
+  } finally {
+    client.release();
+  }
+};
 

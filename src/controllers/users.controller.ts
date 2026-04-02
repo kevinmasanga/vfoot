@@ -8,7 +8,8 @@ import {
     getUsers, 
     getUserById as getServiceUserById,
     deleteUser as deleteServiceUser,
-    getUserKyc
+    getUserKyc,
+    saveFcmToken
 } from "../services/user.service";
 import { googleAuth } from "../services/auth.service";
 import fs from 'fs';
@@ -71,10 +72,10 @@ export const registerAdminController = async (req: Request, res: Response) => {
 };
 
 export const googleAuthController = async (req: Request, res: Response) => {
-    const { idToken } = req.body;
+    const { idToken, fcm_token } = req.body;
     if (!idToken) return res.status(400).json({ message: "No Google token provided" });
 
-    const result = await googleAuth(idToken);
+    const result = await googleAuth(idToken, fcm_token);
     if (!result.success) return res.status(401).json(result);
 
     res.cookie("jwt", result.refreshToken, {
@@ -243,5 +244,21 @@ export const deleteUserController = async (req: Request, res: Response) => {
         res.status(200).json(result);
     } catch (error: any) {
         res.status(500).json({ success: false, message: error?.message });
+    }
+};
+
+
+//save fcm token 
+export const saveFcmTokenController = async (req: Request, res: Response) => {
+    try {
+        const user_id = req.user?.id;
+        const { token } = req.body;
+        if (!user_id) return res.status(401).json({ success: false, message: "Unauthorized" });
+        if (!token) return res.status(400).json({ success: false, message: "Token is required" });
+        const result = await saveFcmToken(user_id, token);
+        if (!result.success) return res.status(400).json(result);
+        return res.status(200).json({ success: true, message: "FCM token saved successfully" });
+    } catch (error: any) {
+        return res.status(500).json({ success: false, message: "Internal server error", error: error.message });
     }
 };

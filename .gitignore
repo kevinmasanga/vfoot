@@ -2,7 +2,7 @@
 .vscode
 node_modules
 logs
-node_modules/
 algorithim.md
 uploads
 dist
+src/config/serviceAccountKey.json

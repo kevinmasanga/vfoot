@@ -2,6 +2,7 @@ import { pool } from "../database/connectDb";
 import {formatZodError} from "../utils/formatZodError";
 import {tournamentResultSchema} from "../schemas/schemaCheck";
 import {tournamentResult} from "../types/types";
+import { notifyUser } from "./notification.service";
 import { success } from "zod";
 
 
@@ -97,6 +98,18 @@ export const submitResult = async (
 
     await client.query("COMMIT");
 
+    // Notification to opponent
+    const opponent_id = fixture.player1_id === user_id ? fixture.player2_id : fixture.player1_id;
+    notifyUser(opponent_id, {
+      title: "Opponent Submitted Result",
+      message: `Your opponent has submitted their match result. Please submit your result to finalize the match.`,
+      sender_id: "system",
+      data: {
+        fixture_id,
+        type: "RESULT_NOTIFICATION"
+      }
+    }).catch((e: any) => console.error(e));
+
     return { success: true, message: "Result submitted successfully" };
 
   } catch (error: any) {
@@ -170,6 +183,22 @@ export const verifyMatchResult = async (
         );
         
         await client.query("COMMIT");
+
+        Promise.all([
+          notifyUser(fixture.player1_id, {
+            title: "Match Rejected",
+            message: "Match rejected due to missing submissions. -10 CP applied for players who did not submit.",
+            sender_id: "system",
+            data: { fixture_id, type: "MATCH_VERIFIED", status: "REJECTED" }
+          }),
+          notifyUser(fixture.player2_id, {
+            title: "Match Rejected",
+            message: "Match rejected due to missing submissions. -10 CP applied for players who did not submit.",
+            sender_id: "system",
+            data: { fixture_id, type: "MATCH_VERIFIED", status: "REJECTED" }
+          })
+        ]).catch((e: any) => console.error(e));
+
         return { success: true, message: "Match rejected due to missing submissions. Penalties applied." };
       }
 
@@ -192,6 +221,22 @@ export const verifyMatchResult = async (
       );
 
       await client.query("COMMIT");
+
+      Promise.all([
+        notifyUser(fixture.player1_id, {
+          title: "Match Rejected by Admin",
+          message: `Your match result was rejected: ${rejection_reason || "Admin decision"}. -15 CP applied.`,
+          sender_id: "system",
+          data: { fixture_id, type: "MATCH_VERIFIED", status: "REJECTED" }
+        }),
+        notifyUser(fixture.player2_id, {
+          title: "Match Rejected by Admin",
+          message: `Your match result was rejected: ${rejection_reason || "Admin decision"}. -15 CP applied.`,
+          sender_id: "system",
+          data: { fixture_id, type: "MATCH_VERIFIED", status: "REJECTED" }
+        })
+      ]).catch((e: any) => console.error(e));
+
       return { success: true, message: "Result rejected. -15 CP applied to players." };
     }
 
@@ -208,6 +253,22 @@ export const verifyMatchResult = async (
         [fixture_id]
       );
       await client.query("COMMIT");
+
+      Promise.all([
+        notifyUser(fixture.player1_id, {
+          title: "Mismatch Submitted Scores",
+          message: "Scores submitted do not match with opponent. -5 CP deducted.",
+          sender_id: "system",
+          data: { fixture_id, type: "MATCH_VERIFIED", status: "MISMATCH" }
+        }),
+        notifyUser(fixture.player2_id, {
+          title: "Mismatch Submitted Scores",
+          message: "Scores submitted do not match with opponent. -5 CP deducted.",
+          sender_id: "system",
+          data: { fixture_id, type: "MATCH_VERIFIED", status: "MISMATCH" }
+        })
+      ]).catch((e: any) => console.error(e));
+
       return { success: false, message: "Scores do not match. -5 CP deducted from both players." };
     }
 
@@ -316,6 +377,21 @@ export const verifyMatchResult = async (
     );
 
     await client.query("COMMIT");
+
+    Promise.all([
+      notifyUser(fixture.player1_id, {
+        title: "Match Verified",
+        message: `Your match result has been verified. You earned ${p1_rp} RP.`,
+        sender_id: "system",
+        data: { fixture_id, type: "MATCH_VERIFIED", status: "APPROVED" }
+      }),
+      notifyUser(fixture.player2_id, {
+        title: "Match Verified",
+        message: `Your match result has been verified. You earned ${p2_rp} RP.`,
+        sender_id: "system",
+        data: { fixture_id, type: "MATCH_VERIFIED", status: "APPROVED" }
+      })
+    ]).catch((e: any) => console.error(e));
 
     return { success: true, message: "Match verified and standings updated" };
 
@@ -455,6 +531,19 @@ export const submitTournamentResult = async (input: tournamentResult) => {
     const query = `INSERT INTO match_submissions (match_id, submitted_by, player1_score, player2_score, screenshot_url) VALUES ($1, $2, $3, $4, $5) RETURNING *`;
     const values = [match_id, submitted_by, player1_score, player2_score, screenshot_url];
     const result = await client.query(query, values);
+
+    // Notification to opponent
+    const opponent_id = match.player1_id === submitted_by ? match.player2_id : match.player1_id;
+    notifyUser(opponent_id, {
+      title: "Opponent Submitted Tournament Result",
+      message: `Your opponent has submitted their tournament match result. Please submit yours.`,
+      sender_id: "system",
+      data: {
+        match_id,
+        type: "TOURNAMENT_RESULT_NOTIFICATION"
+      }
+    }).catch((e: any) => console.error(e));
+
     return { success: true, message: "Result submitted successfully", data: result.rows[0] };
     
   } catch (error: any) {
@@ -524,6 +613,21 @@ export const verifyTournamentResult = async (
 
       await client.query("COMMIT"); 
 
+      Promise.all([
+        notifyUser(match.player1_id, {
+          title: "Tournament Match Rejected",
+          message: `Your match result was rejected: ${rejection_reason || "Admin decision"}.`,
+          sender_id: "system",
+          data: { match_id, type: "TOURNAMENT_MATCH_VERIFIED", status: "REJECTED" }
+        }),
+        notifyUser(match.player2_id, {
+          title: "Tournament Match Rejected",
+          message: `Your match result was rejected: ${rejection_reason || "Admin decision"}.`,
+          sender_id: "system",
+          data: { match_id, type: "TOURNAMENT_MATCH_VERIFIED", status: "REJECTED" }
+        })
+      ]).catch((e: any) => console.error(e));
+
       return { success: false, message: rejection_reason || "Result rejected" };
     }
 
@@ -580,6 +684,21 @@ export const verifyTournamentResult = async (
     );
 
     await client.query("COMMIT");
+
+    Promise.all([
+      notifyUser(winner_id, {
+        title: "Tournament Match Verified",
+        message: `Your match is verified! You advanced to the next round.`,
+        sender_id: "system",
+        data: { match_id, type: "TOURNAMENT_MATCH_VERIFIED", status: "APPROVED" }
+      }),
+      notifyUser(loser_id, {
+        title: "Tournament Match Verified",
+        message: `Your match is verified! You have been eliminated from the tournament.`,
+        sender_id: "system",
+        data: { match_id, type: "TOURNAMENT_MATCH_VERIFIED", status: "APPROVED" }
+      })
+    ]).catch((e: any) => console.error(e));
 
     return {
       success: true,
