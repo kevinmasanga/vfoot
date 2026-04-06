@@ -146,7 +146,19 @@ CREATE TABLE payments (
   created_at TIMESTAMP DEFAULT NOW(),
   updated_at TIMESTAMP DEFAULT NOW()
 );
-
+-- 10. WITHDRAWALS  
+CREATE TABLE withdrawals (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  amount NUMERIC(12,2) NOT NULL,
+  phone VARCHAR(20) NOT NULL,
+  reference VARCHAR(150),
+  mpesa_receipt VARCHAR(100),
+  status payment_status_enum DEFAULT 'PENDING',
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW()
+);
+  
 -- 11. LEAGUES
 CREATE TABLE leagues (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

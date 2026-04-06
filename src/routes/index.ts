@@ -14,7 +14,7 @@ const router = Router();
 
 // Public Routes (No Authentication) 
 router.use('/auth', authRoutes);
-router.use('/', mpesaRoutes); // mounted at root for /mpesa/callback and /stkpush
+router.use('/mpesa', mpesaRoutes);
 
 // User registration routes (some are public, registration steps are protected internally)
 router.use('/users', userRoutes);

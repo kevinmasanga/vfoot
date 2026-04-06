@@ -78,6 +78,27 @@ export const mpesaPaymentTriggerSchema = z.object({
   phone: z.string().min(10)
 })
 
+export const mpesaB2cPayload = z.object({
+  InitiatorName: z.string().min(1),
+  SecurityCredential: z.string().min(1),
+  CommandID: z.enum(["SalaryPayment", "BusinessPayment", "PromotionPayment"]).default("BusinessPayment"),
+  Amount: z.number().int().min(1),
+  PartyA: z.string().min(4),
+  PartyB: z.string().min(10),
+  Remarks: z.string().min(1).max(100),
+  QueueTimeOutURL: z.string().url(),
+  ResultURL: z.string().url(),
+  Occasion: z.string().optional(),
+  OriginatorConversationID: z.string().optional()
+});
+
+export const mpesaB2cTriggerSchema = z.object({
+  user_id: z.string().uuid(),
+  amount: z.number().positive(),
+  phone: z.string().min(10),
+  remarks: z.string().max(100).optional(),
+});
+
 //optional for update
 export const tournamentSchema = z.object({
   id: z.string().uuid().optional(),
