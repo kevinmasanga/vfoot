@@ -332,8 +332,6 @@ export const processB2cCallback = async (callback: any) => {
                 `SELECT user_id, amount FROM withdrawals WHERE reference=$1`, 
                 [originatorConversationId]
             );
-            console.log("Hey")
-            console.log(withdrawalInfo.rows)
 
             if (withdrawalInfo.rows.length > 0) {
                 const wUserId = withdrawalInfo.rows[0].user_id;

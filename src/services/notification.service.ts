@@ -233,6 +233,22 @@ export const markAllAsRead = async (
 }
 
 
+export const saveNotification = async (
+  user_id: string,
+  notification: { title: string, message: string, data: Record<string, any>, sender_id: string }
+) => {
+  try {
+    const result = await pool.query(
+      `INSERT INTO notifications (user_id, title, message, data, sender_id) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [user_id, notification.title, notification.message, JSON.stringify(notification.data), notification.sender_id]
+    );
+    return result.rows[0];
+  } catch (error) {
+    console.error("saveNotification error:", error);
+    return null;
+  }
+}
+
 
     
 

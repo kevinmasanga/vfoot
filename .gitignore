@@ -6,3 +6,5 @@ algorithim.md
 uploads
 dist
 src/config/serviceAccountKey.json
+src/public/fcm-test.html
+src/public/firebase-messaging-sw.js

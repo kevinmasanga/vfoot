@@ -5,54 +5,80 @@ import {
     getNotificationById, 
     deleteNotification,
     markIsRead,
-    markAllAsRead
+    markAllAsRead,
+    saveNotification,
+    notifyUser
 } from "../services/notification.service";
 import { getFcmTokenByUserId } from "../services/user.service";
 
 export const sendNotificationController = async (req: Request, res: Response) => {
     try {
-        const { title, body, fcm_token, user_id } = req.body;
+        const { title, body, message, fcm_token, recipient_id, payload_data } = req.body;
         
-        let targetToken = fcm_token;
+        // Use sender_id from the authenticated user making the request
+        const sender_id = req.user?.id;
+        
+        // Target can be a specific recipient_id, or fallback to the sender (e.g. testing)
+        const targetUserId = recipient_id || sender_id;
 
-        // If user_id is provided, fetch the token from the database
-        if (user_id && !targetToken) {
-            const tokenResult = await getFcmTokenByUserId(user_id);
-            if (!tokenResult.success || !tokenResult.token) {
-                return res.status(404).json({ 
-                    success: false, 
-                    message: tokenResult.message || "FCM token not found for this user" 
-                });
-            }
-            targetToken = tokenResult.token;
-        }
+        const content = body || message;
 
-        if (!title || !body || !targetToken) {
+        if (!title || !content) {
             return res.status(400).json({ 
                 success: false, 
-                message: "Title, body, and valid FCM token (or user_id) are required" 
+                message: "Title and body/message are required" 
             });
         }
 
-        const result = await sendNotification({ token: targetToken, title, body });
-
-        if(!result){
-            return res.status(400).json({
-                success: false,
-                message: "Failed to send notification"
+        if (!targetUserId && !fcm_token) {
+            return res.status(400).json({ 
+                success: false, 
+                message: "A recipient_id, authentication token, or fcm_token is required to send a notification" 
             });
         }
-        
-        return res.status(200).json({ 
-            success: true, 
-            message: "Notification sent successfully",
-            data: result 
-        });
+
+        if (targetUserId) {
+            // We have a target user, so we use the robust `notifyUser` service
+            // This handles DB saving, fetching the token (if fcm_token not provided), and pushing FCM.
+            await notifyUser(
+                targetUserId,
+                {
+                    title,
+                    body: content,
+                    data: payload_data || {},
+                    sender_id
+                },
+                undefined, // standard pool connection
+                fcm_token // overrides DB token lookup if provided
+            );
+
+            return res.status(200).json({ 
+                success: true, 
+                message: "Notification requested for user successfully" 
+            });
+        } else {
+            // Edge case: No target user ID available, but an fcm_token is directly provided.
+            // Just push via FCM without saving to DB.
+            const result = await sendNotification({ token: fcm_token, title, body: content, data: payload_data || {} });
+
+            if (!result) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Failed to send direct FCM notification"
+                });
+            }
+            
+            return res.status(200).json({ 
+                success: true, 
+                message: "Notification pushed directly to token successfully",
+                data: result 
+            });
+        }
     } catch (error: any) {
-        console.error("Notification Error:", error);
+        console.error("sendNotificationController Error:", error);
         
         // Handle specific FCM error for invalid tokens
-        if (error.code === 'messaging/invalid-argument' || error.message.includes('not a valid FCM registration token')) {
+        if (error.code === 'messaging/invalid-argument' || error?.message?.includes('not a valid FCM registration token')) {
             return res.status(400).json({ 
                 success: false, 
                 message: "The registration token is not a valid FCM registration token",
