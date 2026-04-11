@@ -45,7 +45,7 @@ export const googleAuth = async (idToken: string, fcm_token?: string) => {
       } else {
         const newUser = await pool.query(
           `INSERT INTO users (username, email, google_id, auth_provider, is_verified, registration_status)
-           VALUES ($1, $2, $3, 'GOOGLE', true, 'ACTIVE')
+           VALUES ($1, $2, $3, 'GOOGLE', false, 'NOT_STARTED')
            RETURNING *`,
           [name, email, googleId]
         );

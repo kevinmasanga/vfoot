@@ -246,7 +246,7 @@ export const updateLeague = async (input: Leagues) => {
     RETURNING *;
   `;
 
-    console.log(query)
+
 
     try {
         const result = await pool.query(query, values);
@@ -375,15 +375,30 @@ export const joinLeague = async (
   try {
     await client.query("BEGIN");
 
-    // Validate user & league
+    // Validate user, verification, and registration profile
     const userRes = await client.query(
-      `SELECT 1 FROM users WHERE id = $1`,
+      `SELECT 
+         u.registration_status, 
+         u.is_verified, 
+         rp.user_id as profile_exists,
+         rp.campus_id 
+       FROM users u
+       LEFT JOIN registration_profiles rp ON u.id = rp.user_id
+       WHERE u.id = $1`,
       [user_id]
     );
     if (!userRes.rows.length) throw new Error("User not found");
 
+    const user = userRes.rows[0];
+    if (user.registration_status !== 'ACTIVE' || !user.is_verified) {
+      throw new Error("You must complete account verification to join a league");
+    }
+    if (!user.profile_exists) {
+      throw new Error("Complete registration first");
+    }
+
     const leagueRes = await client.query(
-      `SELECT * FROM leagues WHERE id = $1`,
+      `SELECT * FROM leagues WHERE id = $1 FOR UPDATE`,
       [league_id]
     );
     if (!leagueRes.rows.length) throw new Error("League not found");
@@ -426,24 +441,15 @@ export const joinLeague = async (
 
     //3. Prevent duplicate join
     const exists = await client.query(
-      `SELECT 1 FROM league_players WHERE league_id = $1 AND user_id = $2`,
+      `SELECT id FROM league_players WHERE league_id = $1 AND user_id = $2`,
       [league_id, user_id]
     );
     if (exists.rows.length) {
       throw new Error("Already in this league");
     }
 
-    // 4. Check registration profile
-    const profileRes = await client.query(
-      `SELECT * FROM registration_profiles WHERE user_id = $1`,
-      [user_id]
-    );
-
-    if (!profileRes.rows.length) {
-      throw new Error("Complete registration first");
-    }
-
-    if (league.type === "CAMPUS" && profileRes.rows[0].campus_id !== league.campus_id) {
+    // 4. Check campus
+    if (league.type === "CAMPUS" && user.campus_id !== league.campus_id) {
       throw new Error("You are not in the same campus");
     }
 

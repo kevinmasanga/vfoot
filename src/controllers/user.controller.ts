@@ -12,7 +12,7 @@ import {
     saveFcmToken
 } from "../services/user.service";
 import { googleAuth } from "../services/auth.service";
-import fs from 'fs';
+import { cleanupLocalFiles, rollbackCloudinaryUploads, extractPublicIdFromUrl } from "../utils/fileHandler";
 import { cloudinaryConfig } from '../config/cloudinary';
 
 export const getAllUsers = async (req: Request, res: Response) => {
@@ -104,36 +104,18 @@ export const controlStepOne = async (req: Request, res: Response) => {
 };
 
 export const controlStepTwo = async (req: Request, res: Response) => {
-  const cleanupLocal = () => {
-    if (req.files) {
-      const filesInfo = req.files as { [fieldname: string]: Express.Multer.File[] };
-      Object.values(filesInfo).flat().forEach(file => {
-        if (fs.existsSync(file.path)) fs.unlinkSync(file.path);
-      });
-    }
-  };
-
   const newPublicIds: string[] = [];
-  const cleanupCloud = async () => {
-    for (const id of newPublicIds) {
-      try {
-        await cloudinaryConfig.uploader.destroy(id);
-      } catch (e) {
-        console.error("Cloudinary rollback error:", e);
-      }
-    }
-  };
 
   try {
     const user_id = req.user?.id;
     if (!user_id) {
-      cleanupLocal();
+      cleanupLocalFiles(req.files);
       return res.status(401).json({ success: false, message: "Unauthorized" });
     }
 
     const files = req.files as { [fieldname: string]: Express.Multer.File[] };
     if (!files || !files['id_front'] || !files['id_back'] || !files['selfie']) {
-      cleanupLocal();
+      cleanupLocalFiles(req.files);
       return res.status(400).json({ success: false, message: "All KYC images are required" });
     }
 
@@ -141,19 +123,16 @@ export const controlStepTwo = async (req: Request, res: Response) => {
       const kycRes = await getUserKyc(user_id);
       if (kycRes.success && kycRes.data) {
         const { id_front_url, id_back_url, selfie_url } = kycRes.data;
-        const deleteFromCloudinary = async (url: string) => {
-          if (!url) return;
-          try {
-            const urlParts = url.split('/upload/');
-            if (urlParts.length > 1) {
-              const publicId = urlParts[1].replace(/^v\d+\//, '').substring(0, urlParts[1].replace(/^v\d+\//, '').lastIndexOf('.')); 
-              if (publicId) await cloudinaryConfig.uploader.destroy(publicId);
-            }
-          } catch (error) {
-            console.error("Failed to delete old image from Cloudinary:", error);
-          }
-        };
-        await Promise.all([deleteFromCloudinary(id_front_url), deleteFromCloudinary(id_back_url), deleteFromCloudinary(selfie_url)]);
+        
+        const oldPublicIds = [
+          extractPublicIdFromUrl(id_front_url),
+          extractPublicIdFromUrl(id_back_url),
+          extractPublicIdFromUrl(selfie_url)
+        ].filter(Boolean) as string[];
+
+        if (oldPublicIds.length > 0) {
+          await rollbackCloudinaryUploads(oldPublicIds);
+        }
       }
     } catch (dbError) {
       console.error("Failed fetching existing KYC for deletion:", dbError);
@@ -161,7 +140,7 @@ export const controlStepTwo = async (req: Request, res: Response) => {
 
     const uploadToCloud = async (file: any) => {
       const result = await cloudinaryConfig.uploader.upload(file.path, { folder: 'vfoot/kyc' });
-      if (fs.existsSync(file.path)) fs.unlinkSync(file.path);
+      cleanupLocalFiles([file]);
       return { url: result.secure_url, publicId: result.public_id };
     };
 
@@ -184,14 +163,14 @@ export const controlStepTwo = async (req: Request, res: Response) => {
 
     const result = await submitStep2(payload);
     if (!result.success) {
-      await cleanupCloud();
+      await rollbackCloudinaryUploads(newPublicIds);
       return res.status(400).json(result);
     }
 
     return res.status(201).json({ success: true, message: "Successfully submitted step 2", data: result.data });
   } catch (error: any) {
-    cleanupLocal();
-    await cleanupCloud();
+    cleanupLocalFiles(req.files);
+    await rollbackCloudinaryUploads(newPublicIds);
     return res.status(500).json({ success: false, message: "Internal server error", error: error.message });
   }
 };

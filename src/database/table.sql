@@ -174,6 +174,7 @@ CREATE TABLE leagues (
     start_date TIMESTAMP,
     end_date TIMESTAMP,
     created_at TIMESTAMP DEFAULT NOW()
+      --check max-payers constraint
 );
 
 -- 10. INVITATION CODES

@@ -8,7 +8,7 @@ import {
     getUserByIdController,
     deleteUserController,
     saveFcmTokenController
-} from "../controllers/users.controller";
+} from "../controllers/user.controller";
 import upload from "../middlewares/upload";
 
 const router = Router();

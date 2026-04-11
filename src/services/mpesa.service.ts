@@ -31,9 +31,16 @@ export const initiateStkPush = async (input:
 
   try {
     const { user_id } = parsed.data;
-    const amount = Math.floor(parsed.data.amount); // Ensure integer
+    const amount = Math.floor(parsed.data.amount);
     const phone = formatPhoneNumber(parsed.data.phone);
     const accessToken = await getAccessToken();
+
+    if(amount < 500){
+      return {
+        success: false,
+        message: "A minimum of KES 500 is required for account verification"
+      }
+    }
 
     const userCheck = await pool.query(
       `SELECT registration_status FROM users WHERE id=$1`,
@@ -71,7 +78,6 @@ export const initiateStkPush = async (input:
       AccountReference: "VFOOT",
       TransactionDesc: "Payment"
     }
-    console.log(process.env.NGROK_URL);
 
     const result = mpesaStkPayload.safeParse(payload);
 
@@ -170,12 +176,9 @@ export const initiateB2c = async (input: {
     const securityCredential = (process.env.MPESA_SECURITY_CREDENTIALS || "").trim();
     const initiatorPassword = (process.env.MPESA_B2C_INITIATOR_PASSWORD || "").trim();
 
-    // console.log(shortCode)
-    // console.log(initiatorName)
-    // console.log(securityCredential)
-    // console.log(initiatorPassword)
 
-    console.log("----------")
+
+
     const payload = {
       InitiatorName: initiatorName,
       ResponseType: "Completed",

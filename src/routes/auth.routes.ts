@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { LoginUser } from "../controllers/login.controller";
-import { googleAuthController } from "../controllers/users.controller";
+import { googleAuthController } from "../controllers/user.controller";
 import { refreshTokenController } from "../controllers/refreshToken.controller";
 import { logoutController } from "../controllers/logout.controller";
 

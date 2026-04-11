@@ -173,14 +173,13 @@ export const submitStep2 = async (input: unknown) => {
     selfie_url: true,
     nationality: true,
     date_of_birth: true,
-    status: true,
   }).safeParse(input);
 
   if (!parsed.success) {
     return { success: false, message: formatZodError(parsed.error) };
   }
 
-  const { user_id, id_back_url, id_front_url, nationality, date_of_birth, status, selfie_url } = parsed.data;
+  const { user_id, id_back_url, id_front_url, nationality, date_of_birth, selfie_url } = parsed.data;
 
   try {
     const userCheck = await pool.query(
@@ -209,7 +208,7 @@ export const submitStep2 = async (input: unknown) => {
          date_of_birth = EXCLUDED.date_of_birth,
          status = EXCLUDED.status
        RETURNING *`,
-      [user_id, id_back_url, id_front_url, selfie_url, nationality, date_of_birth, status]
+      [user_id, id_back_url, id_front_url, selfie_url, nationality, date_of_birth, "PENDING"]
     );
 
     await pool.query(

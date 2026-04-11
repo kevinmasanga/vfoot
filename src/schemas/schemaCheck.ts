@@ -41,7 +41,7 @@ export const step2SubmissionSchema = z.object({
   selfie_url: z.string(),
   date_of_birth: z.string(),
   nationality: z.string(),
-  status: z.enum(["ACTIVE", "PENDING"]).default("PENDING")
+  // status: z.enum(["ACTIVE", "PENDING"]).default("PENDING").optional()
 }) 
 
 export const step3SubmissionSchema = z.object({
